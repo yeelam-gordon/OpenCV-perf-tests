@@ -1,78 +1,31 @@
-name: Hosted Arm storage and scheduling screen
+name: CppBuildAdvisor full OpenCV counterbalanced experiment
 
 on:
   workflow_dispatch:
-    inputs:
-      lanes:
-        description: Run all lanes or only the platform needing new evidence
-        type: choice
-        options: [all, windows, macos]
-        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: hosted-arm-storage-${{ inputs.lanes }}
+  group: cpp-advisor-experiment-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   windows:
-    if: inputs.lanes != 'macos'
-    name: Windows Arm / ${{ matrix.storage }}
+    name: Sequential full OpenCV ARM64 observations
     runs-on: windows-11-arm
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        storage: [standard, devdrive]
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Validate non-destructive storage guards
+      - name: Run fresh-output counterbalanced experiment
         shell: pwsh
-        run: .\ci\Test-StorageGuards.ps1
-      - name: Prepare isolated build storage
-        id: storage
-        shell: pwsh
-        env:
-          HOSTING: ${{ runner.environment }}
-        run: .\ci\Prepare-WindowsStorage.ps1 -Mode '${{ matrix.storage }}'
-      - name: Run matched baseline and shared-cap builds
-        if: steps.storage.outputs.applied == 'true'
-        shell: pwsh
-        run: .\ci\Run-WindowsScreen.ps1
+        run: .\ci\advisor-study\Run.ps1
       - name: Retain evidence, including ineligible storage and failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: windows-${{ matrix.storage }}
-          path: evidence
-          if-no-files-found: error
-
-  macos:
-    if: inputs.lanes != 'windows'
-    name: macOS Arm / ${{ matrix.profile }}
-    runs-on: macos-15
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        profile: [matched, hobl-native]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Run native Make clean-build screen
-        shell: bash
-        run: bash ci/run-macos-screen.sh '${{ matrix.profile }}'
-      - name: Retain evidence, including failures
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: macos-${{ matrix.profile }}
-          path: evidence
+          name: cpp-advisor-arm64-text-evidence
+          path: advisor-evidence
           if-no-files-found: error

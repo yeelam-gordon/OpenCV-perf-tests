@@ -16,56 +16,7 @@ $env:OPENCV_FOR_THREADS_NUM = '8'
 $env:OPENCV_TEST_REQUIRE_DATA = '0'
 $env:OPENCV_TEST_CHECK_OPTIONAL_DATA = '0'
 $env:OPENCV_OPENCL_RUNTIME = 'disabled'
-
-function Invoke-Logged {
-    param([string]$File, [string[]]$Arguments, [string]$Prefix, [int]$TimeoutSeconds = 3300)
-    $command = $File + ' ' + (($Arguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }) -join ' ')
-    $command | Set-Content "$Prefix.command.txt"
-    Write-Host "Executing: $command"
-    $quoted = @($Arguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' })
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    $process = Start-Process -FilePath $File -ArgumentList $quoted -PassThru -NoNewWindow `
-        -RedirectStandardOutput "$Prefix.stdout.txt" -RedirectStandardError "$Prefix.stderr.txt"
-    $owned = @{}
-    $owned[$process.Id] = $process.StartTime
-    while (-not $process.WaitForExit(2000) -and $timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
-        $snapshot = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CreationDate)
-        do {
-            $added = $false
-            foreach ($child in $snapshot) {
-                if (-not $owned.ContainsKey([int]$child.ProcessId) -and $owned.ContainsKey([int]$child.ParentProcessId)) {
-                    $owned[[int]$child.ProcessId] = $child.CreationDate
-                    $added = $true
-                }
-            }
-        } while ($added)
-    }
-    $timedOut = -not $process.HasExited
-    if ($timedOut) {
-        foreach ($ownedId in $owned.Keys) {
-            $remaining = Get-Process -Id $ownedId -ErrorAction SilentlyContinue
-            if ($remaining -and [math]::Abs(($remaining.StartTime - $owned[$ownedId]).TotalSeconds) -lt 1) {
-                Stop-Process -Id $ownedId -Force -ErrorAction SilentlyContinue
-            }
-        }
-        $process.WaitForExit()
-    }
-    $timer.Stop()
-    $process.Refresh()
-    $code = if ($timedOut) { -1 } else { $process.ExitCode }
-    $cleanup = @()
-    foreach ($ownedId in $owned.Keys) {
-        $remaining = Get-Process -Id $ownedId -ErrorAction SilentlyContinue
-        if ($remaining -and [math]::Abs(($remaining.StartTime - $owned[$ownedId]).TotalSeconds) -lt 1) {
-            $cleanup += $ownedId
-            Stop-Process -Id $ownedId -Force -ErrorAction SilentlyContinue
-        }
-    }
-    $cleanup | ConvertTo-Json | Set-Content "$Prefix.owned-process-cleanup.json"
-    Get-Content "$Prefix.stdout.txt" -Tail 8 | ForEach-Object { Write-Host $_ }
-    Get-Content "$Prefix.stderr.txt" -Tail 8 | ForEach-Object { Write-Host $_ }
-    [pscustomobject]@{ command = $command; exit_code = $code; seconds = $timer.Elapsed.TotalSeconds; timed_out = $timedOut }
-}
+. (Join-Path $PSScriptRoot 'Harness.ps1')
 
 $order = @('ci','advisor','server','threaded','combined','combined','threaded','server','advisor','ci')
 $study = [ordered]@{
@@ -93,11 +44,19 @@ $study = [ordered]@{
         'No pooled comparison with the separate local ARM64 machine. No broad NoReg claim.'
     )
 }
-function Save-Study { $study | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $evidence 'study.json') }
+function Save-Study {
+    $study | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $evidence 'study.json')
+    if ($study.observations.Count -gt 0) {
+        Write-Host ('OBSERVATION ' + ($study.observations[-1] | ConvertTo-Json -Depth 30 -Compress))
+    }
+}
+Write-Host ('STUDY_METADATA ' + ($study | ConvertTo-Json -Depth 10 -Compress))
 Save-Study
 try {
     $cmake = (Get-Command cmake.exe).Source
-    & $cmake --version | Set-Content (Join-Path $evidence 'cmake-version.txt')
+    $cmakeVersion = & $cmake --version
+    $cmakeVersion | Set-Content (Join-Path $evidence 'cmake-version.txt')
+    Write-Host ($cmakeVersion -join "`n")
     & $cmake --help | Set-Content (Join-Path $evidence 'cmake-help.txt')
     & pwsh --version | Set-Content (Join-Path $evidence 'powershell-version.txt')
     $probeSource = Join-Path $root 'engine-probe-source'
@@ -111,7 +70,7 @@ try {
     $probeLog = Get-Content (Join-Path $evidence 'engine-probe-build.stdout.txt') -Raw
     $commandLine = @($probeLog -split "`r?`n" | Where-Object { $_ -match 'Run Build Command\(s\):' })
     if ($commandLine.Count -ne 1 -or $commandLine[0] -notmatch '(?i)([A-Za-z]:[\\/][^"\r\n]*?MSBuild\.exe)') { throw 'Could not identify exact CMake-selected MSBuild from verbose probe.' }
-    $msbuild = $Matches[1]
+    $msbuild = $Matches[1].Replace('/', '\')
     $probeInstance = @(Get-Content (Join-Path $probeBuild 'CMakeCache.txt') | Where-Object { $_ -match '^CMAKE_GENERATOR_INSTANCE:' })
     $study.msbuild_selection = @{path=$msbuild; method='Separate minimal ZERO_CHECK verbose probe, matching fresh generator instance'}
     Save-Study
@@ -130,6 +89,7 @@ try {
         New-Item -ItemType Directory -Path $logs | Out-Null
         if (Test-Path $out) { throw "Output directory already exists: $out" }
         $row = [ordered]@{ id = $id; case = $case; output_previously_absent = $true; status = 'configuring' }
+        $observationTimer = [Diagnostics.Stopwatch]::StartNew()
         $study.observations += $row
         Save-Study
         $env:CMAKE_BUILD_PARALLEL_LEVEL = $null
@@ -137,21 +97,44 @@ try {
             '-DCL_Z_OPTION=/Z7','-DBUILD_EXAMPLES=ON','-DOPENCV_ENABLE_NONFREE=ON',
             '-DCMAKE_BUILD_TYPE=Release','-DWITH_OPENCL=OFF')
         $row.configure = Invoke-Logged -File $cmake -Arguments $configureArgs -Prefix (Join-Path $logs 'configure') -TimeoutSeconds 600
+        $row.ConfigureSeconds = $row.configure.seconds
         if ($row.configure.exit_code -ne 0) { $row.status = 'configure_failed'; Save-Study; continue }
         Copy-Item (Join-Path $out 'CMakeCache.txt') $logs
         $cache = Get-Content (Join-Path $out 'CMakeCache.txt')
         $instance = @($cache | Where-Object { $_ -match '^CMAKE_GENERATOR_INSTANCE:' })
         if ($instance.Count -ne 1 -or $probeInstance.Count -ne 1 -or $instance[0] -ne $probeInstance[0]) { throw 'Fresh generator instance differs from selected-engine probe.' }
         $row.msbuild_path = $msbuild
-        & $msbuild -version | Set-Content (Join-Path $logs 'msbuild-version.txt')
+        $msbuildVersion = & $msbuild -version
+        $msbuildVersion | Set-Content (Join-Path $logs 'msbuild-version.txt')
+        Write-Host ('MSBUILD_VERSION ' + ($msbuildVersion -join ' '))
         $help = @(& $msbuild -help 2>&1) -join "`n"
         $help | Set-Content (Join-Path $logs 'msbuild-help.txt')
         $supportsMt = $help -match '(?im)(?:^|\s)[/-](?:mt|multithreaded)(?=[\s:\[,]|$)'
         $row.mt_advertised = $supportsMt
-        $plan = & (Join-Path $PSScriptRoot 'tool\Resolve-CppBuildParameters.ps1') `
-            -Path (Join-Path $out 'ALL_BUILD.vcxproj') -Configuration Release -Platform ARM64 -MSBuildPath $msbuild
+        $advisorTimer = [Diagnostics.Stopwatch]::StartNew()
+        try {
+            $resolved = & {
+                param($Resolver, $Project, $Engine)
+                $plan = . $Resolver -Path $Project -Configuration Release -Platform ARM64 -MSBuildPath $Engine
+                [pscustomobject]@{ Plan = $plan; Analysis = $report }
+            } (Join-Path $PSScriptRoot 'tool\Resolve-CppBuildParameters.ps1') (Join-Path $out 'ALL_BUILD.vcxproj') $msbuild
+        } finally {
+            $advisorTimer.Stop()
+            $row.AdvisorSeconds = $advisorTimer.Elapsed.TotalSeconds
+            Write-Host ("ADVISOR_SECONDS $id $($row.AdvisorSeconds)")
+        }
+        $plan = $resolved.Plan
+        $resolved.Analysis | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $logs 'analysis.json')
         $plan | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $logs 'plan.json')
         $row.plan = $plan
+        $row.graph = $resolved.Analysis | Select-Object ProjectInstances, DeclaredProjectGraphWidth,
+            DependencyDepthInProjects, ActiveTranslationUnits, TranslationUnitOverlapUpperBound, AvailableProcessorReference
+        $compilerFiles = @(Get-ChildItem (Join-Path $out 'CMakeFiles') -Recurse -Filter CMakeCXXCompiler.cmake -File)
+        foreach ($compilerFile in $compilerFiles) {
+            Copy-Item $compilerFile.FullName (Join-Path $logs $compilerFile.Name)
+            Get-Content $compilerFile.FullName | Where-Object { $_ -match '^set\((?:CMAKE_CXX_COMPILER(?:_ID|_VERSION)?|MSVC_CXX_ARCHITECTURE_ID) ' } |
+                ForEach-Object { Write-Host ('COMPILER_OBSERVED ' + $_) }
+        }
         $objects = @(Get-ChildItem $out -Recurse -Filter *.obj -File)
         $probeObjects = @($objects | Where-Object { $_.FullName -match '\\CMakeFiles\\(?:[^\\]+\\CompilerId[^\\]*|CMakeScratch)\\' })
         $projectObjects = @($objects | Where-Object { $_ -notin $probeObjects })
@@ -180,6 +163,12 @@ try {
         $row.status = 'building'
         Save-Study
         $row.build = Invoke-Logged -File $cmake -Arguments $buildArgs -Prefix (Join-Path $logs 'build')
+        $observationTimer.Stop()
+        $row.BuildSeconds = $row.build.seconds
+        $row.EndToEndSeconds = $observationTimer.Elapsed.TotalSeconds
+        $row.ConfigureAdvisorBuildSeconds = $row.ConfigureSeconds + $row.AdvisorSeconds + $row.BuildSeconds
+        $row.ProductionStageSeconds = $row.ConfigureSeconds + $row.BuildSeconds
+        if ($case -ne 'ci') { $row.ProductionStageSeconds += $row.AdvisorSeconds }
         $inventory = @(Get-ChildItem $out -Recurse -File | Where-Object Extension -In @('.obj','.pch','.exe','.dll','.lib'))
         $inventory | Select-Object @{n='path';e={$_.FullName.Substring($out.Length + 1)}}, Length |
             Export-Csv (Join-Path $logs 'output-inventory.csv') -NoTypeInformation
@@ -216,7 +205,7 @@ try {
         Save-Study
         Remove-Item $out -Recurse -Force
     }
-    $study.status = 'completed'
+    $study.status = Get-ExperimentOutcome $study.observations
 } catch {
     $study.status = 'harness_failed'
     $study.error = $_.ToString()
@@ -224,12 +213,19 @@ try {
     throw
 } finally {
     Save-Study
-    $summary = @('| Case | Observation | Status | Build seconds | Objects |','|---|---:|---|---:|---:|')
+    $summary = @('| Case | Observation | Status | Configure s | Advisor s | Build s | End-to-end s | Production stages s | Objects |',
+        '|---|---|---|---:|---:|---:|---:|---:|---:|')
     foreach ($r in $study.observations) {
-        $seconds = if ($r.Contains('build')) { '{0:F3}' -f $r.build.seconds } else { '—' }
+        $durations = @{}
+        foreach ($name in @('ConfigureSeconds','AdvisorSeconds','BuildSeconds','EndToEndSeconds','ProductionStageSeconds')) {
+            $durations[$name] = if ($r.Contains($name)) { '{0:F3}' -f $r[$name] } else { '—' }
+        }
         $objects = if ($r.Contains('object_count')) { $r.object_count } else { '—' }
-        $summary += "| $($r.case) | $($r.id) | $($r.status) | $seconds | $objects |"
+        $summary += "| $($r.case) | $($r.id) | $($r.status) | $($durations.ConfigureSeconds) | $($durations.AdvisorSeconds) | $($durations.BuildSeconds) | $($durations.EndToEndSeconds) | $($durations.ProductionStageSeconds) | $objects |"
     }
     $summary | Set-Content (Join-Path $evidence 'summary.md')
     $summary | Out-File $env:GITHUB_STEP_SUMMARY -Append
+    $summary | ForEach-Object { Write-Host $_ }
+    Write-Host ('FINAL_STUDY ' + ($study | ConvertTo-Json -Depth 30 -Compress))
 }
+if ($study.status -ne 'completed') { throw "Experiment did not complete successfully: $($study.status). See per-observation records." }

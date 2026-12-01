@@ -19,6 +19,28 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Validate command ownership and failure reporting
+        shell: pwsh
+        run: .\ci\advisor-study\Test-Harness.ps1
+      - name: Record preflight tool and resource evidence
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path advisor-preflight | Out-Null
+          . .\ci\advisor-study\Harness.ps1
+          cmake --version | Tee-Object -FilePath advisor-preflight\cmake-version.txt
+          [ordered]@{
+            commit = '${{ github.sha }}'
+            image = $env:ImageVersion
+            cpu = @(Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
+            process_cpu_count = [Environment]::ProcessorCount
+            resources = Get-ExperimentResources
+          } | ConvertTo-Json -Depth 10 | Tee-Object -FilePath advisor-preflight\preflight.json
+      - name: Verify artifact service before benchmarking
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cpp-advisor-preflight
+          path: advisor-preflight
+          if-no-files-found: error
       - name: Run fresh-output counterbalanced experiment
         shell: pwsh
         run: .\ci\advisor-study\Run.ps1

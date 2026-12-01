@@ -70,3 +70,41 @@ with the failed artifact upload. Any future explicitly authorized experiment
 must emit these records directly to the console as well as artifacts, measure
 resolver time separately, and diagnose the native-process/upload failure
 before drawing performance conclusions.
+
+## Repaired experiment (separate authorized dispatch)
+
+The original run is preserved. Its logs and REST check records contain no
+causal compiler/provider error; the exact native failure remains unknown.
+Verified harness defects were fail-open aggregate status, omission of exact
+native exit codes and failure diagnostics from console, and omission of a
+dedicated resolver stopwatch. The previous PID/creation-time sampling cleanup
+was also replaced rather than relying on sampled ancestry and PID reuse.
+
+The repair launches each native command suspended, assigns it to a private
+Windows job before resuming, and closes only that job after timing. It changes
+no command arguments, compiler limits, node-reuse flags, or advisor heuristic.
+Owned surviving descendants are waited outside the build clock. Focused
+PowerShell-only fixtures check argument preservation, stdout/stderr, exact
+success/failure/timeout codes, descendant cleanup without affecting the caller,
+fail-closed cohort status, and same-evaluation report capture. No local native
+benchmark is used.
+
+All five cases and the ten-observation counterbalanced order remain present.
+Each observation records `ConfigureSeconds`, `AdvisorSeconds`, `BuildSeconds`,
+and `EndToEndSeconds` through completion of the build command wrapper.
+`ConfigureAdvisorBuildSeconds` is the sum of those three timed stages.
+`ProductionStageSeconds` excludes diagnostic advisor evaluation for the CI
+baseline (production would not resolve a plan), and includes advisor evaluation
+for candidates. End-to-end clock also includes prebuild checks, tool queries,
+logging, and owned-process cleanup; build clock excludes those operations.
+The resolver itself is unchanged: dot-sourcing in an isolated function captures
+its existing full report without a second graph evaluation.
+
+Exact exit codes (decimal and hexadecimal), elapsed seconds, selected engine,
+observed compiler version, CPU/graph counts, memory/disk snapshots, failure
+lines and observation JSON are emitted directly into Actions logs as well as
+saved as text artifacts. Any failed observation fails the experiment step.
+A separate preflight text artifact is uploaded before the workload to
+distinguish initial artifact-service/Node availability from later failures.
+One repaired run is authorized because the harness changed and fixtures pass;
+it is not an unchanged automatic retry or a completed performance claim.

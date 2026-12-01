@@ -48,3 +48,25 @@ compute speedups for failed cases.
 The three self-contained advisor code files are user-authorized source for this
 public experiment, reviewed for embedded credentials and external private paths;
 no credentials, local study data, or unrelated files are copied.
+
+## Single-dispatch outcome
+
+[Run 46548573785](https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/46548573785)
+at commit `f9969b87a0b20d4430cc8df53d3adb2645b9441e` **failed**.
+The standard ARM64 runner was assigned and the first baseline build ran, but
+there is no accepted full-build/smoke result. Only configure commands are
+retained for later observations. Artifact upload and checkout post-cleanup
+failed without causal diagnostic text; the artifacts API reports zero artifacts.
+The cause is unproven. No retries were dispatched, and no before/after speedup
+is supported. The benchmark step's success does not establish build success.
+
+The retained console spans approximately 234 seconds configure, 336 seconds
+between configure output and build invocation, and 1180 seconds for build
+invocation through its tail output. These are **not** accepted stopwatch
+measurements. The prebuild gap includes resolver overhead; this original
+harness lacks a dedicated resolver stopwatch. Exact resolver/build records,
+graph counts, compiler version, exit codes, inventory, and smoke XML were lost
+with the failed artifact upload. Any future explicitly authorized experiment
+must emit these records directly to the console as well as artifacts, measure
+resolver time separately, and diagnose the native-process/upload failure
+before drawing performance conclusions.

@@ -108,3 +108,55 @@ A separate preflight text artifact is uploaded before the workload to
 distinguish initial artifact-service/Node availability from later failures.
 One repaired run is authorized because the harness changed and fixtures pass;
 it is not an unchanged automatic retry or a completed performance claim.
+
+## Repaired run finished: compiler-blocked, not a performance result
+
+[Run 46554303413](https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/46554303413)
+executed `d1d69d62e4272f7fccdfbbb0d9baba1ee5d4291b` and completed all ten
+predeclared observations within 5h 11m 41s. All ten full builds returned exit 1
+with **MSVC C1001**, STL `utility(144)`, ARM64 compiler
+`disencode.cpp:3228`, in `opencv_test_core.vcxproj`.
+The corrected benchmark step fails closed; final artifact upload and checkout
+cleanup both succeed. No full build or smoke passed, and no CI baseline,
+speedup or successful-build performance claim is accepted.
+
+[Full text evidence artifact](https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/46554303413/artifacts/15459758101)
+contains exact commands, reports, per-command exit/timing records, caches,
+compiler text, complete failed-build logs and output inventories, with no binaries.
+
+Seconds below are failed-build costs, observation 1 / 2:
+
+| Case | Failed build wall | Resolver | Configure + resolver + build |
+|---|---:|---:|---:|
+| CI defaults | 1238.088 / 1223.772 | 339.254 / 342.777 | 1830.441 / 1795.887 |
+| Exact advisor | 1303.134 / 1277.264 | 352.601 / 351.355 | 1887.402 / 1858.193 |
+| Advisor + server | 1244.853 / 1220.659 | 348.998 / 349.672 | 1827.792 / 1800.247 |
+| Advisor + `/mt` | 1383.319 / 1405.730 | 346.516 / 341.041 | 1958.896 / 1977.741 |
+| Combined | 1240.516 / 1250.004 | 347.297 / 353.430 | 1821.049 / 1833.499 |
+
+Baseline includes diagnostic resolver time above; production baseline
+configure + build alone is 1491.187 / 1453.111 seconds. This does not make
+failed builds comparable performance observations.
+
+Observed tools: CMake 4.5.1, PowerShell 7.6.10, native ARM64 MSBuild
+18.12.3.55912, MSVC 19.52.37029.0 in toolset directory 14.52.37025.
+Runner: Cobalt 100, four logical/process-visible CPUs, approximately 16 GiB RAM,
+Windows 11 Enterprise 10.0.26200, image 20261123.225.2.
+Selected engine help advertises experimental `/mt`; threaded/combined cases
+were attempted, not skipped. No requested-switch rejection was found.
+
+Each fresh ALL_BUILD traversal reports 352 project instances, width 310,
+depth 11, 2159 active translation units and overlap bound 876, independently
+resolving `/m:4 /p:CL_MP=true /p:UseMultiToolTask=true
+/p:EnforceProcessCountAcrossBuilds=true /p:MultiProcMaxCount=4`.
+All configurations/graphs/tools match within CI. Java wrappers are enabled;
+Python 3.13.17 is used for scripts but Python bindings lack development
+libraries/headers. No contrib; do not pool with the separate local v143 cohort.
+Prebuild project objects are zero (two identified compiler-ID probes excluded).
+Partial object counts vary and every inventory lacks `opencv_test_core.exe`;
+completed-output parity and smoke validation therefore fail.
+
+Confidence is high for this compiler blocker and the absence of an accepted
+CI performance result. The original run's silent upload/native failure cause
+remains unproved; successful repaired uploads do not retrospectively prove it.
+No additional run is dispatched.

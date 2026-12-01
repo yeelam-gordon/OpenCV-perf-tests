@@ -160,3 +160,39 @@ Confidence is high for this compiler blocker and the absence of an accepted
 CI performance result. The original run's silent upload/native failure cause
 remains unproved; successful repaired uploads do not retrospectively prove it.
 No additional run is dispatched.
+
+## Separately authorized installed-v143 repair
+
+After the reproduced 19.52 C1001, the owner authorized one fresh cohort using
+an already-installed released compiler matching the passing local 19.44 family.
+The official software inventory pinned to the actually observed image
+`20261123.225.2` lists `Microsoft.VisualStudio.Component.VC.14.44.17.14.ARM64`:
+https://github.com/actions/runner-images/blob/win11-vs2026-arm64/20261123.225/images/windows/Windows11-VS2026-Arm64-Readme.md
+
+Preflight now enumerates all installed MSVC directories in stable VS18
+instances, records compiler file versions and PE architectures, and accepts
+only an existing native ARM64 14.44 / compiler 19.44 installation. Its exact
+installed directory is pinned with `-T v143,version=<installed-14.44-patch>`
+and matching generator instance **identically for every observation and probe**.
+The first generated compiler file must independently confirm that exact
+compiler path and the 19.44 family before any workload build. If unavailable
+or mismatched, the inventory is uploaded and no workload build runs. No tool
+is downloaded, installed or replaced; no source, optimization, test/perf/example
+or other workload flag changes.
+
+CI-default observations **never invoke the advisor**: `AdvisorSeconds=0` and
+`advisor_invoked=false`. Their comparable stage cost is configure + build.
+Candidates still resolve their own fresh ALL_BUILD graph, record exact
+resolver overhead, and report configure + resolver + build separately from
+native build time. All five cases, conditional `/mt`, combined case, default
+CI parallel level 8 / OpenCV /MP and the counterbalanced order remain.
+
+The first full CI-default build **and** version/core/imgproc smoke are a
+mandatory gate. Configure, build, smoke or harness failure at this gate skips
+all remaining nine observations without configuring/building them, fails the
+benchmark step and immediately proceeds to the existing always-upload action.
+Nonzero passing smoke tests are required, not just a nonempty XML test count.
+The focused suite now has 29 assertions, including installed-compiler
+selection/rejection and configure/build/smoke baseline-failure skip behavior.
+All previous failed runs, evidence and their original timing definitions are
+preserved; this is a new, explicit toolchain cohort, not pooled with them.

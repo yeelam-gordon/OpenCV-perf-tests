@@ -17,6 +17,12 @@ $env:OPENCV_TEST_REQUIRE_DATA = '0'
 $env:OPENCV_TEST_CHECK_OPTIONAL_DATA = '0'
 $env:OPENCV_OPENCL_RUNTIME = 'disabled'
 . (Join-Path $PSScriptRoot 'Harness.ps1')
+$selectedToolchain = Get-Content (Join-Path $repo 'advisor-preflight\selected-toolchain.json') -Raw | ConvertFrom-Json
+if ($selectedToolchain.compiler_file_version -notmatch '^19\.44\.' -or $selectedToolchain.machine -ne 'ARM64') {
+    throw 'Preflight did not evidence an installed native ARM64 MSVC 19.44 toolchain.'
+}
+$toolchainArguments = @('-T', $selectedToolchain.cmake_toolset,
+    "-DCMAKE_GENERATOR_INSTANCE=$($selectedToolchain.visual_studio_instance)")
 
 $order = @('ci','advisor','server','threaded','combined','combined','threaded','server','advisor','ci')
 $study = [ordered]@{
@@ -31,6 +37,9 @@ $study = [ordered]@{
     image_version = $env:ImageVersion
     run_id = $env:GITHUB_RUN_ID
     workflow_commit = $env:GITHUB_SHA
+    toolchain = $selectedToolchain
+    baseline_gate = 'pending; first CI-default build and smoke must pass before other observations'
+    baseline_advisor_policy = 'Resolver is never invoked for CI-default observations; AdvisorSeconds is zero.'
     temp = $env:TEMP
     cpu = @(Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
     process_cpu_count = [Environment]::ProcessorCount
@@ -63,7 +72,8 @@ try {
     $probeBuild = Join-Path $root 'engine-probe-build'
     New-Item -ItemType Directory -Path $probeSource | Out-Null
     "cmake_minimum_required(VERSION 3.20)`nproject(EngineProbe NONE)" | Set-Content (Join-Path $probeSource 'CMakeLists.txt')
-    $probe = Invoke-Logged -File $cmake -Arguments @('-S',$probeSource,'-B',$probeBuild,'-G','Visual Studio 18 2026','-A','ARM64') -Prefix (Join-Path $evidence 'engine-probe-configure') -TimeoutSeconds 300
+    $probeArguments = @('-S',$probeSource,'-B',$probeBuild,'-G','Visual Studio 18 2026','-A','ARM64') + $toolchainArguments
+    $probe = Invoke-Logged -File $cmake -Arguments $probeArguments -Prefix (Join-Path $evidence 'engine-probe-configure') -TimeoutSeconds 300
     if ($probe.exit_code -ne 0) { throw 'Installed hosted generator probe failed.' }
     $probe = Invoke-Logged -File $cmake -Arguments @('--build',$probeBuild,'--config','Release','--target','ZERO_CHECK','--verbose') -Prefix (Join-Path $evidence 'engine-probe-build') -TimeoutSeconds 300
     if ($probe.exit_code -ne 0) { throw 'CMake-selected MSBuild capability probe failed.' }
@@ -95,10 +105,15 @@ try {
         $env:CMAKE_BUILD_PARALLEL_LEVEL = $null
         $configureArgs = @('-S',$source,'-B',$out,'-G','Visual Studio 18 2026','-A','ARM64',
             '-DCL_Z_OPTION=/Z7','-DBUILD_EXAMPLES=ON','-DOPENCV_ENABLE_NONFREE=ON',
-            '-DCMAKE_BUILD_TYPE=Release','-DWITH_OPENCL=OFF')
+            '-DCMAKE_BUILD_TYPE=Release','-DWITH_OPENCL=OFF') + $toolchainArguments
         $row.configure = Invoke-Logged -File $cmake -Arguments $configureArgs -Prefix (Join-Path $logs 'configure') -TimeoutSeconds 600
         $row.ConfigureSeconds = $row.configure.seconds
-        if ($row.configure.exit_code -ne 0) { $row.status = 'configure_failed'; Save-Study; continue }
+        if ($row.configure.exit_code -ne 0) {
+            $row.status = 'configure_failed'
+            Save-Study
+            if ($study.observations.Count -eq 1) { Add-BaselineGateSkips $study; break }
+            continue
+        }
         Copy-Item (Join-Path $out 'CMakeCache.txt') $logs
         $cache = Get-Content (Join-Path $out 'CMakeCache.txt')
         $instance = @($cache | Where-Object { $_ -match '^CMAKE_GENERATOR_INSTANCE:' })
@@ -111,29 +126,43 @@ try {
         $help | Set-Content (Join-Path $logs 'msbuild-help.txt')
         $supportsMt = $help -match '(?im)(?:^|\s)[/-](?:mt|multithreaded)(?=[\s:\[,]|$)'
         $row.mt_advertised = $supportsMt
-        $advisorTimer = [Diagnostics.Stopwatch]::StartNew()
-        try {
-            $resolved = & {
-                param($Resolver, $Project, $Engine)
-                $plan = . $Resolver -Path $Project -Configuration Release -Platform ARM64 -MSBuildPath $Engine
-                [pscustomobject]@{ Plan = $plan; Analysis = $report }
-            } (Join-Path $PSScriptRoot 'tool\Resolve-CppBuildParameters.ps1') (Join-Path $out 'ALL_BUILD.vcxproj') $msbuild
-        } finally {
-            $advisorTimer.Stop()
-            $row.AdvisorSeconds = $advisorTimer.Elapsed.TotalSeconds
-            Write-Host ("ADVISOR_SECONDS $id $($row.AdvisorSeconds)")
-        }
-        $plan = $resolved.Plan
-        $resolved.Analysis | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $logs 'analysis.json')
-        $plan | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $logs 'plan.json')
-        $row.plan = $plan
-        $row.graph = $resolved.Analysis | Select-Object ProjectInstances, DeclaredProjectGraphWidth,
-            DependencyDepthInProjects, ActiveTranslationUnits, TranslationUnitOverlapUpperBound, AvailableProcessorReference
         $compilerFiles = @(Get-ChildItem (Join-Path $out 'CMakeFiles') -Recurse -Filter CMakeCXXCompiler.cmake -File)
+        if ($compilerFiles.Count -ne 1) { throw 'Generated C++ compiler information was not unambiguous.' }
         foreach ($compilerFile in $compilerFiles) {
             Copy-Item $compilerFile.FullName (Join-Path $logs $compilerFile.Name)
-            Get-Content $compilerFile.FullName | Where-Object { $_ -match '^set\((?:CMAKE_CXX_COMPILER(?:_ID|_VERSION)?|MSVC_CXX_ARCHITECTURE_ID) ' } |
+            $compilerText = Get-Content $compilerFile.FullName -Raw
+            $compilerText -split "`r?`n" | Where-Object { $_ -match '^set\((?:CMAKE_CXX_COMPILER(?:_ID|_VERSION)?|MSVC_CXX_ARCHITECTURE_ID) ' } |
                 ForEach-Object { Write-Host ('COMPILER_OBSERVED ' + $_) }
+            $observedPath = [regex]::Match($compilerText, '(?m)^set\(CMAKE_CXX_COMPILER "([^"]+)"\)').Groups[1].Value.Replace('/', '\')
+            $observedVersion = [regex]::Match($compilerText, '(?m)^set\(CMAKE_CXX_COMPILER_VERSION "([^"]+)"\)').Groups[1].Value
+            if ($observedPath -ine $selectedToolchain.compiler_path -or $observedVersion -notmatch '^19\.44\.') {
+                throw "CMake did not select the evidenced pinned 19.44 compiler: $observedPath / $observedVersion"
+            }
+            $row.compiler_path = $observedPath
+            $row.compiler_version = $observedVersion
+        }
+        $row.AdvisorSeconds = 0.0
+        $row.advisor_invoked = $false
+        if ($case -ne 'ci') {
+            $advisorTimer = [Diagnostics.Stopwatch]::StartNew()
+            $row.advisor_invoked = $true
+            try {
+                $resolved = & {
+                    param($Resolver, $Project, $Engine)
+                    $plan = . $Resolver -Path $Project -Configuration Release -Platform ARM64 -MSBuildPath $Engine
+                    [pscustomobject]@{ Plan = $plan; Analysis = $report }
+                } (Join-Path $PSScriptRoot 'tool\Resolve-CppBuildParameters.ps1') (Join-Path $out 'ALL_BUILD.vcxproj') $msbuild
+            } finally {
+                $advisorTimer.Stop()
+                $row.AdvisorSeconds = $advisorTimer.Elapsed.TotalSeconds
+                Write-Host ("ADVISOR_SECONDS $id $($row.AdvisorSeconds)")
+            }
+            $plan = $resolved.Plan
+            $resolved.Analysis | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $logs 'analysis.json')
+            $plan | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $logs 'plan.json')
+            $row.plan = $plan
+            $row.graph = $resolved.Analysis | Select-Object ProjectInstances, DeclaredProjectGraphWidth,
+                DependencyDepthInProjects, ActiveTranslationUnits, TranslationUnitOverlapUpperBound, AvailableProcessorReference
         }
         $objects = @(Get-ChildItem $out -Recurse -Filter *.obj -File)
         $probeObjects = @($objects | Where-Object { $_.FullName -match '\\CMakeFiles\\(?:[^\\]+\\CompilerId[^\\]*|CMakeScratch)\\' })
@@ -197,18 +226,28 @@ try {
                 }
                 $result | Add-Member tests $tests
                 $result | Add-Member failures $failures
-                $result | Add-Member passed ($tests -gt 0 -and $failures -eq 0 -and $result.exit_code -eq 0)
+                $passedTests = if (Test-Path $xml) { @($doc.SelectNodes('//testcase[not(failure) and not(skipped) and not(@status="notrun")]')).Count } else { 0 }
+                $result | Add-Member passed_tests $passedTests
+                $result | Add-Member passed ($passedTests -gt 0 -and $failures -eq 0 -and $result.exit_code -eq 0)
                 $row.smoke += $result
             }
             $row.status = if (@($row.smoke | Where-Object { $_.exit_code -ne 0 -or ($_.PSObject.Properties.Name -contains 'passed' -and -not $_.passed) }).Count -eq 0) { 'succeeded' } else { 'smoke_failed' }
         }
         Save-Study
         Remove-Item $out -Recurse -Force
+        if ($study.observations.Count -eq 1) {
+            if ($row.status -ne 'succeeded') { Add-BaselineGateSkips $study; break }
+            $study.baseline_gate = 'passed; first CI-default full build, version and nonzero core/imgproc smoke passed'
+        }
     }
     $study.status = Get-ExperimentOutcome $study.observations
 } catch {
     $study.status = 'harness_failed'
     $study.error = $_.ToString()
+    if ($study.observations.Count -eq 1 -and $study.observations[0].status -ne 'succeeded') {
+        $study.observations[0].status = 'harness_failed'
+        Add-BaselineGateSkips $study
+    }
     $_ | Out-String | Set-Content (Join-Path $evidence 'harness-error.txt')
     throw
 } finally {

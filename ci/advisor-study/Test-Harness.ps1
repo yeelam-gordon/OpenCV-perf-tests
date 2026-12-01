@@ -66,6 +66,28 @@ exit 0
         [pscustomobject]@{Plan=$plan;Analysis=$report}
     } $resolver
     Assert ($captured.Plan.Parameters[0] -eq '/m:4' -and $captured.Analysis.ProjectInstances -eq 347) 'Dot-sourcing lost the exact plan or its same-evaluation report.'
+
+    $inventory = @(
+        [pscustomobject]@{toolset_directory='14.52.37025';compiler_file_version='19.52.37029.0';machine='ARM64'},
+        [pscustomobject]@{toolset_directory='14.44.35207';compiler_file_version='19.44.35223.0';machine='ARM64'}
+    )
+    Assert ((Select-CompatibleCompiler $inventory).toolset_directory -eq '14.44.35207') 'Compiler selection did not choose installed released 19.44.'
+    $rejected = $false
+    try { Select-CompatibleCompiler @($inventory[0]) | Out-Null } catch { $rejected = $true }
+    Assert $rejected 'An installed compiler from the known-broken 19.52 family was accepted.'
+    $rejected = $false
+    try { Select-CompatibleCompiler @([pscustomobject]@{toolset_directory='14.44.35207';compiler_file_version='19.44.35223.0';machine='not-ARM64'}) | Out-Null } catch { $rejected = $true }
+    Assert $rejected 'A non-native compiler was accepted.'
+    foreach ($failure in @('configure_failed','build_failed','smoke_failed')) {
+        $gateStudy = [ordered]@{
+            predeclared_order=@('ci','advisor','server','threaded','combined','combined','threaded','server','advisor','ci')
+            observations=@([ordered]@{id='01-ci-1';case='ci';status=$failure})
+        }
+        Add-BaselineGateSkips $gateStudy
+        Assert ($gateStudy.observations.Count -eq 10) 'Baseline failure did not preserve the planned ten-row record.'
+        Assert (@($gateStudy.observations | Where-Object status -EQ 'skipped_baseline_gate').Count -eq 9) 'Baseline failure did not skip all remaining nine observations.'
+        Assert ((Get-ExperimentOutcome $gateStudy.observations) -eq 'baseline_gate_failed') 'Baseline failure did not fail the experiment.'
+    }
     Write-Host "Harness fixtures passed: $assertions assertions. No C++ or native benchmark build performed."
 } finally {
     Remove-Item $scratch -Recurse -Force

@@ -35,7 +35,15 @@ jobs:
             process_cpu_count = [Environment]::ProcessorCount
             resources = Get-ExperimentResources
           } | ConvertTo-Json -Depth 10 | Tee-Object -FilePath advisor-preflight\preflight.json
+          $inventory = @(Get-InstalledCompilerInventory)
+          $inventory | ConvertTo-Json -Depth 10 | Tee-Object -FilePath advisor-preflight\installed-compilers.json
+          New-Item -ItemType Directory -Path advisor-evidence -Force | Out-Null
+          Copy-Item advisor-preflight\installed-compilers.json advisor-evidence
+          $selected = Select-CompatibleCompiler $inventory
+          $selected | ConvertTo-Json -Depth 10 | Tee-Object -FilePath advisor-preflight\selected-toolchain.json
+          Copy-Item advisor-preflight\selected-toolchain.json advisor-evidence
       - name: Verify artifact service before benchmarking
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cpp-advisor-preflight

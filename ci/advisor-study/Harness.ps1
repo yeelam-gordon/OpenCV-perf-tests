@@ -47,8 +47,73 @@ function Invoke-Logged {
 function Get-ExperimentOutcome {
     param([object[]]$Observations)
     if ($Observations.Count -ne 10) { return 'incomplete' }
+    if (@($Observations | Where-Object status -EQ 'skipped_baseline_gate').Count) { return 'baseline_gate_failed' }
     if (@($Observations | Where-Object { $_.status -notin @('succeeded','unsupported') }).Count) {
         return 'completed_with_failures'
     }
     'completed'
+}
+
+function Select-CompatibleCompiler {
+    param([object[]]$Inventory)
+    $matches = @($Inventory | Where-Object {
+        $_.toolset_directory -match '^14\.44\.\d+$' -and
+        $_.compiler_file_version -match '^19\.44\.' -and $_.machine -eq 'ARM64'
+    } | Sort-Object { [version]$_.toolset_directory } -Descending)
+    if ($matches.Count -eq 0) { throw 'No already-installed native ARM64 v143 / MSVC 19.44 compiler was evidenced; no workload build is permitted.' }
+    $matches[0]
+}
+
+function Get-InstalledCompilerInventory {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $instances = @(& $vswhere -products '*' -version '[18.0,19.0)' -format json | ConvertFrom-Json)
+    if ($LASTEXITCODE -ne 0) { throw 'Installed Visual Studio inventory failed.' }
+    foreach ($instance in $instances) {
+        $tools = Join-Path $instance.installationPath 'VC\Tools\MSVC'
+        if (-not (Test-Path $tools)) { continue }
+        foreach ($directory in Get-ChildItem $tools -Directory) {
+            $compiler = Join-Path $directory.FullName 'bin\Hostarm64\arm64\cl.exe'
+            $version = $null
+            $machine = 'unavailable'
+            if (Test-Path $compiler) {
+                $version = (Get-Item $compiler).VersionInfo.FileVersion
+                $stream = [IO.File]::OpenRead($compiler)
+                $reader = [IO.BinaryReader]::new($stream)
+                try {
+                    $stream.Position = 0x3c
+                    $offset = $reader.ReadInt32()
+                    $stream.Position = $offset + 4
+                    $machine = if ($reader.ReadUInt16() -eq 0xaa64) { 'ARM64' } else { 'not-ARM64' }
+                } finally { $reader.Dispose() }
+            }
+            [pscustomobject]@{
+                visual_studio_instance = $instance.installationPath
+                visual_studio_version = $instance.installationVersion
+                toolset_directory = $directory.Name
+                compiler_path = $compiler
+                compiler_file_version = $version
+                machine = $machine
+                cmake_toolset = 'v143,version=' + $directory.Name
+            }
+        }
+    }
+}
+
+function Add-BaselineGateSkips {
+    param($Study)
+    if ($Study.observations.Count -ne 1 -or $Study.observations[0].case -ne 'ci' -or
+        $Study.observations[0].status -eq 'succeeded') { throw 'Baseline gate can only abort after the failed first CI-default observation.' }
+    $Study.baseline_gate = 'failed; remaining nine observations skipped without configuring or building'
+    $counts = @{ci=1}
+    for ($index = 1; $index -lt $Study.predeclared_order.Count; $index++) {
+        $case = $Study.predeclared_order[$index]
+        if (-not $counts.ContainsKey($case)) { $counts[$case] = 0 }
+        $counts[$case]++
+        $Study.observations += [ordered]@{
+            id = '{0:D2}-{1}-{2}' -f ($index + 1), $case, $counts[$case]
+            case = $case
+            status = 'skipped_baseline_gate'
+            reason = "First CI-default observation did not pass: $($Study.observations[0].status)"
+        }
+    }
 }

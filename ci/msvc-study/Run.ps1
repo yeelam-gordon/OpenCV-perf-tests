@@ -30,7 +30,8 @@ $row=[ordered]@{
 }
 function Save { $row | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $evidence 'observation.json') }
 function Checked($File,$Arguments,$Name,$Timeout=3300) {
-    $File=(Get-Command $File -CommandType Application -ErrorAction Stop).Source
+    $File=(Get-Command $File -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if(-not [IO.File]::Exists($File)){throw "Resolved executable is not a single existing file: $File"}
     $r=Invoke-Logged -File $File -Arguments $Arguments -Prefix (Join-Path $evidence $Name) -TimeoutSeconds $Timeout
     if($r.exit_code -ne 0 -or $r.timed_out){ throw "$Name failed: $($r.exit_code)" }
     return $r

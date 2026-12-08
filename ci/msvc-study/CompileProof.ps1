@@ -43,6 +43,9 @@ function Test-CompileProofScope($Root,$Evidence) {
         New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null
         $cases[$relative] | Set-Content $p
     }
+    $known=Join-Path $Root 'CMakeFiles\4.5.1\CompilerIdC\Debug\known.tlog\CL.command.1.tlog'
+    New-Item -ItemType Directory -Force (Split-Path $known) | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'fixtures\known-compiler-id.tlog') $known
     $positive=Export-CompileProof $Root (Join-Path $Evidence 'collector-positive') '/cgthreads1'
     if($positive.c -ne 1 -or $positive.cxx -ne 1 -or $positive.tlogs -ne 1){throw 'Collector accepted non-workload records'}
     $real=Join-Path $Root 'fixture.dir\Release\fixture.tlog\CL.command.1.tlog'

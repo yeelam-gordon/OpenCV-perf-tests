@@ -85,7 +85,8 @@ try{
     if($row.object_count -ne $expected -or $row.binary_count -ne 8){throw "Workload inventory differs from required 1015(+1 PCH) objects /8 binaries: $($row.object_count) / $($row.binary_count)"}
     if(($Case -eq 'pch' -and ($row.pch_object_count -ne 1 -or $row.pch_count -ne 1)) -or ($Case -eq 'world' -and $row.pch_object_count -ne 0)){throw 'Unexpected PCH construction inventory'}
     $originalObjects=@(Get-Content (Join-Path $PSScriptRoot 'fixtures\world-original-objects.json') -Raw | ConvertFrom-Json)
-    $actualObjects=@($projectInventory | Where-Object {$_.Extension -eq '.obj' -and $_.FullName -notin @($pchObjects.FullName)} | ForEach-Object {$_.FullName.Substring($out.Length+1)})
+    $pchObjectFiles=@($pchObjects | ForEach-Object {$_.FullName})
+    $actualObjects=@($projectInventory | Where-Object {$_.Extension -eq '.obj' -and $_.FullName -notin $pchObjectFiles} | ForEach-Object {$_.FullName.Substring($out.Length+1)})
     $objectDifference=@(Compare-Object $originalObjects $actualObjects)
     $objectDifference | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'original-object-difference.json')
     if($objectDifference.Count){throw 'Original1015 world workload object paths differ'}

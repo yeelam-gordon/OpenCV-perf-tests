@@ -5,7 +5,7 @@ on:
       scope:
         description: Resume only the independent workload whose harness proof needed repair
         type: choice
-        options: [all, modular, world, world-resume, analysis]
+        options: [all, modular, world, world-resume, world-control2, analysis]
         default: all
 permissions:
   contents: read
@@ -50,7 +50,7 @@ jobs:
           path: world-evidence
           if-no-files-found: error
   world-pch:
-    if: always() && (needs.world-baseline.result == 'success' || needs.world-resume-gate.result == 'success')
+    if: always() && (needs.world-baseline.result == 'success' || (inputs.scope == 'world-resume' && needs.world-resume-gate.result == 'success'))
     name: Separate world ${{ matrix.case }} observation ${{ matrix.observation }}
     needs: [world-baseline, world-resume-gate]
     runs-on: windows-11-arm
@@ -127,7 +127,7 @@ jobs:
           path: cpu-evidence\cpu-environment.json
           if-no-files-found: error
   world-resume-gate:
-    if: inputs.scope == 'world-resume'
+    if: inputs.scope == 'world-resume' || inputs.scope == 'world-control2'
     name: Verify already accepted immutable world baseline before resuming missing observations
     runs-on: windows-11-arm
     timeout-minutes: 10
@@ -147,3 +147,21 @@ jobs:
           $r=Get-Content baseline\observation.json -Raw | ConvertFrom-Json
           if(-not $r.accepted -or $r.case -ne 'world' -or $r.observation -ne 1 -or $r.source_commit -ne '71d3237a093b60a27601c20e9ee6c3e52154e8b1' -or $r.workflow_commit -ne '44a8b0136d8c63d1f82e501e2f58acb99c17335b' -or -not $r.original_1015_object_paths_identical -or -not $r.original_eight_binary_names_identical -or $r.verifier.exit_code -ne 0){throw 'Prior baseline gate did not pass exact required native and inventory evidence'}
           Write-Host 'Immutable prior world baseline1 accepted; only world2 and PCH1/PCH2 may resume.'
+  world-control2:
+    if: inputs.scope == 'world-control2'
+    needs: world-resume-gate
+    name: Only remaining world control observation2
+    runs-on: windows-11-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: .\ci\msvc-study\World.ps1 -Case world -Observation 2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: world-world-2
+          path: world-evidence
+          if-no-files-found: error

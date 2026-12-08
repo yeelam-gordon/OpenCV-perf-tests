@@ -21,6 +21,16 @@ function Checked($File,$Arguments,$Name,$Timeout=3300){
     if($r.exit_code -ne 0 -or $r.timed_out){throw "$Name failed: $($r.exit_code)"}
     return $r
 }
+function Invoke-OwnedBatch([string]$Command,[string]$Name){
+    $batch=Join-Path $root "$Name.cmd"
+    @('@echo off',$Command,'exit /b %errorlevel%') | Set-Content $batch
+    $runner=Join-Path $root 'run-batch.ps1'
+    if(-not (Test-Path $runner)){
+        @('param([string]$Batch)','& $env:ComSpec /d /c $Batch','exit $LASTEXITCODE') | Set-Content $runner
+    }
+    Copy-Item $batch $evidence
+    return Checked pwsh.exe @('-NoLogo','-NoProfile','-NonInteractive','-File',$runner,$batch) $Name 300
+}
 try{
     if($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_ARCH -ne 'ARM64'){throw 'Only genuine hosted ARM64 allowed'}
     $inventory=@(Get-InstalledCompilerInventory)
@@ -28,6 +38,12 @@ try{
     $selected=Select-CompatibleCompiler $inventory
     if($selected.toolset_directory -ne '14.44.35207'){throw 'Exact installed stable toolset unavailable'}
     $row.toolchain=$selected
+    $vcvars=Join-Path $selected.visual_studio_instance 'VC\Auxiliary\Build\vcvarsall.bat'
+    $preflightSource=Join-Path $root 'verifier-adapter.cpp'
+    'int main() { return 0; }' | Set-Content $preflightSource
+    $preflightExe=Join-Path $root 'verifier-adapter.exe'
+    $row.verifier_adapter_compile=Invoke-OwnedBatch "call `"$vcvars`" arm64 -vcvars_ver=$($selected.toolset_directory) >nul && cl /nologo /EHsc /MD /O2 `"$preflightSource`" /Fo`"$root\verifier-adapter.obj`" /Fe`"$preflightExe`"" 'verifier-adapter-compile'
+    $row.verifier_adapter_run=Checked $preflightExe @() 'verifier-adapter-run' 30
     & cmake --version | Set-Content (Join-Path $evidence 'cmake-version.txt')
     $null=Checked git @('clone','--no-checkout','--filter=blob:none','https://github.com/opencv/opencv.git',$source) 'source-clone' 600
     $null=Checked git @('-C',$source,'checkout','--detach',$plan.SourceCommit) 'source-checkout' 600
@@ -91,10 +107,9 @@ try{
     $env:PATH="$($versions[0].DirectoryName);$env:PATH"
     $row.version=Checked $versions[0].FullName @('--verbose') 'version' 300
     $verify=Join-Path $root 'verify-opencv.exe'
-    $vcvars=Join-Path $selected.visual_studio_instance 'VC\Auxiliary\Build\vcvarsall.bat'
     $cpp=Join-Path $PSScriptRoot 'VerifyOpenCvBuild.cpp'
     $command="call `"$vcvars`" arm64 -vcvars_ver=$($selected.toolset_directory) >nul && cl /nologo /EHsc /MD /O2 /I`"$out\install\include`" `"$cpp`" /Fo`"$root\verify.obj`" /Fe`"$verify`" /link /LIBPATH:`"$out\lib\Release`" opencv_world4100.lib"
-    $row.verifier_build=Checked $env:ComSpec @('/d','/c',$command) 'verifier-build' 300
+    $row.verifier_build=Invoke-OwnedBatch $command 'verifier-build'
     $row.verifier=Checked $verify @() 'native-checks' 300
     if((Get-Content (Join-Path $evidence 'native-checks.stdout.txt') -Raw) -notmatch 'PASSED 5 native checks; OpenCV 4\.10\.0'){throw 'Native numeric/image checks did not pass'}
     if(@(& git -C $source status --porcelain).Count){throw 'Source tree changed'}

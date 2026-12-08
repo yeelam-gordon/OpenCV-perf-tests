@@ -8,6 +8,19 @@ $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\v
 $vs=@(& $vswhere -products '*' -version '[18.0,19.0)' -format json | ConvertFrom-Json)[0]
 $engine=Join-Path $vs.installationPath 'MSBuild\Current\Bin\arm64'
 $engineRoot=Split-Path $engine
+$resolver=[ResolveEventHandler]{
+    param($sender,$eventArgs)
+    $file=([Reflection.AssemblyName]::new($eventArgs.Name)).Name+'.dll'
+    foreach($folder in @($engine,$engineRoot)){
+        $candidate=Join-Path $folder $file
+        if(Test-Path $candidate){
+            Write-Host "REPLAY_RESOLVED $file FROM=$candidate"
+            return [Reflection.Assembly]::LoadFrom($candidate)
+        }
+    }
+    return $null
+}
+[AppDomain]::CurrentDomain.add_AssemblyResolve($resolver)
 $buildAssembly=$null
 foreach($dll in @('Microsoft.Build.Framework.dll','Microsoft.NET.StringTools.dll','Microsoft.Build.dll')){
     $path=Join-Path $engine $dll

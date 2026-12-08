@@ -15,6 +15,7 @@ $plan=Get-Content (Join-Path $PSScriptRoot 'world-plan.json') -Raw | ConvertFrom
 $row=[ordered]@{case=$Case;observation=$Observation;accepted=$false;status='preflight';source_commit=$plan.SourceCommit;workflow_commit=$env:GITHUB_SHA;run_id=$env:GITHUB_RUN_ID;runner_environment=$env:RUNNER_ENVIRONMENT;runner_name=$env:RUNNER_NAME;image=$env:ImageVersion;process_cpu_count=[Environment]::ProcessorCount;workload='Separate HOBL4.10 world; not pooled with modular current OpenCV';advisor_invoked=$false}
 function Save {$row | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $evidence 'observation.json')}
 function Checked($File,$Arguments,$Name,$Timeout=3300){
+    $File=(Get-Command $File -CommandType Application -ErrorAction Stop).Source
     $r=Invoke-Logged -File $File -Arguments $Arguments -Prefix (Join-Path $evidence $Name) -TimeoutSeconds $Timeout
     if($r.exit_code -ne 0 -or $r.timed_out){throw "$Name failed: $($r.exit_code)"}
     return $r

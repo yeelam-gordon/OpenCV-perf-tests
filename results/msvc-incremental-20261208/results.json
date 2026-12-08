@@ -1,0 +1,747 @@
+{
+  "status": "completed_accepted_cohort",
+  "summarized_at_utc": "2026-12-08T13:04:08.2934368Z",
+  "accepted_observations": 14,
+  "tables": [
+    {
+      "case": "A",
+      "accepted": 2,
+      "cpu_families": [
+        "Cobalt 100",
+        "Cobalt 100"
+      ],
+      "build_seconds": [
+        1119.4587451,
+        1062.0116715
+      ],
+      "median_build_seconds": 1090.7352083,
+      "median_configure_seconds": 226.4325553,
+      "reduction_percent": 0.0
+    },
+    {
+      "case": "B",
+      "accepted": 2,
+      "cpu_families": [
+        "Cobalt 200",
+        "Cobalt 100"
+      ],
+      "build_seconds": [
+        704.913603,
+        1044.0865533
+      ],
+      "median_build_seconds": 874.50007815,
+      "median_configure_seconds": 189.5831465,
+      "reduction_percent": 19.82471350558309
+    },
+    {
+      "case": "C",
+      "accepted": 2,
+      "cpu_families": [
+        "Cobalt 100",
+        "Cobalt 100"
+      ],
+      "build_seconds": [
+        1144.9192095,
+        1040.4636176
+      ],
+      "median_build_seconds": 1092.69141355,
+      "median_configure_seconds": 228.8986322,
+      "reduction_percent": -0.17934740119456283
+    },
+    {
+      "case": "D",
+      "accepted": 2,
+      "cpu_families": [
+        "Cobalt 100",
+        "Cobalt 100"
+      ],
+      "build_seconds": [
+        1058.6937553,
+        1092.4782706
+      ],
+      "median_build_seconds": 1075.5860129500002,
+      "median_configure_seconds": 226.34113839999998,
+      "reduction_percent": 1.388897620130114
+    },
+    {
+      "case": "E",
+      "accepted": 2,
+      "cpu_families": [
+        "Cobalt 100",
+        "Cobalt 200"
+      ],
+      "build_seconds": [
+        1002.221465,
+        689.3019217
+      ],
+      "median_build_seconds": 845.76169335,
+      "median_configure_seconds": 187.52784325,
+      "reduction_percent": 22.459485408178146
+    },
+    {
+      "case": "world",
+      "accepted": 2,
+      "cpu_families": [
+        "unknown",
+        "Cobalt 100"
+      ],
+      "build_seconds": [
+        388.516464,
+        667.3638687
+      ],
+      "median_build_seconds": 527.94016635,
+      "median_configure_seconds": 183.2862963,
+      "reduction_percent": 0.0
+    },
+    {
+      "case": "pch",
+      "accepted": 2,
+      "cpu_families": [
+        "Cobalt 100",
+        "Cobalt 100"
+      ],
+      "build_seconds": [
+        441.3227792,
+        434.1739548
+      ],
+      "median_build_seconds": 437.74836700000003,
+      "median_configure_seconds": 222.115947,
+      "reduction_percent": 17.083716128961292
+    }
+  ],
+  "inventory_parity": {
+    "modular": {
+      "observations": 10,
+      "pathname_sets_equal": true,
+      "mismatches": []
+    },
+    "world": {
+      "observations": 4,
+      "pathname_sets_equal": true,
+      "mismatches": []
+    }
+  },
+  "resource_manager_evaluated_properties": [
+    {
+      "case": "C",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 1
+    },
+    {
+      "case": "C",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 2
+    },
+    {
+      "case": "D",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 1
+    },
+    {
+      "case": "D",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 2
+    },
+    {
+      "case": "A",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 1
+    },
+    {
+      "case": "A",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 2
+    },
+    {
+      "case": "B",
+      "values": [
+        "UseMSBuildResourceManager=true"
+      ],
+      "recorded_projects": 343,
+      "observation": 1
+    },
+    {
+      "case": "B",
+      "values": [
+        "UseMSBuildResourceManager=true"
+      ],
+      "recorded_projects": 343,
+      "observation": 2
+    },
+    {
+      "case": "E",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 1
+    },
+    {
+      "case": "E",
+      "values": [
+        "UseMSBuildResourceManager="
+      ],
+      "recorded_projects": 343,
+      "observation": 2
+    }
+  ],
+  "cpu_family_stratified_descriptive_results": [
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": 0.0,
+      "baseline_observations": 2,
+      "median_seconds": 1090.7352083,
+      "case": "A",
+      "observations": 2
+    },
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": 4.276808399052756,
+      "baseline_observations": 2,
+      "median_seconds": 1044.0865533,
+      "case": "B",
+      "observations": 1
+    },
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": -0.17934740119456283,
+      "baseline_observations": 2,
+      "median_seconds": 1092.69141355,
+      "case": "C",
+      "observations": 2
+    },
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": 1.388897620130114,
+      "baseline_observations": 2,
+      "median_seconds": 1075.5860129500002,
+      "case": "D",
+      "observations": 2
+    },
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": 8.11505328025085,
+      "baseline_observations": 2,
+      "median_seconds": 1002.221465,
+      "case": "E",
+      "observations": 1
+    },
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": 0.0,
+      "baseline_observations": 1,
+      "median_seconds": 667.3638687,
+      "case": "world",
+      "observations": 1
+    },
+    {
+      "cpu_family": "Cobalt 100",
+      "descriptive_reduction_percent": 34.40634299655485,
+      "baseline_observations": 1,
+      "median_seconds": 437.74836700000003,
+      "case": "pch",
+      "observations": 2
+    },
+    {
+      "cpu_family": "Cobalt 200",
+      "descriptive_reduction_percent": null,
+      "baseline_observations": 0,
+      "median_seconds": 704.913603,
+      "case": "B",
+      "observations": 1
+    },
+    {
+      "cpu_family": "Cobalt 200",
+      "descriptive_reduction_percent": null,
+      "baseline_observations": 0,
+      "median_seconds": 689.3019217,
+      "case": "E",
+      "observations": 1
+    },
+    {
+      "cpu_family": "unknown",
+      "descriptive_reduction_percent": null,
+      "baseline_observations": 1,
+      "median_seconds": 388.516464,
+      "case": "world",
+      "observations": 1
+    }
+  ],
+  "accepted_environments": [
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "C",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-C-1\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "C",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-C-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "D",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-D-1\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "D",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-D-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "A",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-A-1\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "A",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-A-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "B",
+      "cpu_family": "Cobalt 200",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-B-1\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "B",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-B-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "E",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-E-1\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "E",
+      "cpu_family": "Cobalt 200",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-E-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "world",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-control2\\world-world-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "pch",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-resume\\world-pch-1\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "pch",
+      "cpu_family": "Cobalt 100",
+      "cpu_family_method": "Direct Win32_Processor.Name",
+      "compiler": "19.44.35230.0",
+      "observation": 2,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-resume\\world-pch-2\\observation.json"
+    },
+    {
+      "N": 4,
+      "image": "20261127.230.1",
+      "case": "world",
+      "cpu_family": "unknown",
+      "cpu_family_method": "CPU family not directly recorded; cannot assume identical hardware from hosted label",
+      "compiler": "19.44.35230.0",
+      "observation": 1,
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-verifier-repair\\world-world-1\\observation.json"
+    }
+  ],
+  "accepted_records": [
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-C-1\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-C-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-D-1\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\backend-resume\\msvc-D-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-A-1\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-A-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-B-1\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-B-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-E-1\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-E-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\world-control2\\world-world-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\world-resume\\world-pch-1\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\world-resume\\world-pch-2\\observation.json",
+    "Q:\\opencv-build-study\\ci-msvc-20261208\\world-verifier-repair\\world-world-1\\observation.json"
+  ],
+  "failed_records": [
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\collector-preflight-failure\\msvc-A-1\\observation.json",
+      "observation": 1,
+      "error": "Missing /cgthreads1 in evaluated command for D:\\A\\OPENCV-PERF-TESTS\\OPENCV-PERF-TESTS\\MSVC-WORK\\FIXTURE-1\\CMAKEFILES\\4.5.1\\COMPILERIDC\\CMAKECCOMPILERID.C",
+      "case": "A"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\git-resolution-preflight-failure\\msvc-A-1\\observation.json",
+      "observation": 1,
+      "error": "Exception calling \"Run\" with \"6\" argument(s): \"The filename, directory name, or volume label syntax is incorrect.\"",
+      "case": "A"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\git-resolution-preflight-failure\\world-world-1\\observation.json",
+      "observation": 1,
+      "error": "Exception calling \"Run\" with \"6\" argument(s): \"The filename, directory name, or volume label syntax is incorrect.\"",
+      "case": "world"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\initial-preflight-failure\\msvc-A-1\\observation.json",
+      "observation": 1,
+      "error": "Exception calling \"Run\" with \"6\" argument(s): \"The system cannot find the file specified.\"",
+      "case": "A"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-C-1\\observation.json",
+      "observation": 1,
+      "error": "Experimental-control rejection despite successful native/smoke checks: CMAKE_C_FLAGS and CMAKE_CXX_FLAGS overrides removed baseline MSVC defaults. These four timings are never scored. Superseded only by C/D hook-metadata reruns that preserve defaults.",
+      "case": "C"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-C-2\\observation.json",
+      "observation": 2,
+      "error": "Experimental-control rejection despite successful native/smoke checks: CMAKE_C_FLAGS and CMAKE_CXX_FLAGS overrides removed baseline MSVC defaults. These four timings are never scored. Superseded only by C/D hook-metadata reruns that preserve defaults.",
+      "case": "C"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-D-1\\observation.json",
+      "observation": 1,
+      "error": "Experimental-control rejection despite successful native/smoke checks: CMAKE_C_FLAGS and CMAKE_CXX_FLAGS overrides removed baseline MSVC defaults. These four timings are never scored. Superseded only by C/D hook-metadata reruns that preserve defaults.",
+      "case": "D"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\msvc-D-2\\observation.json",
+      "observation": 2,
+      "error": "Experimental-control rejection despite successful native/smoke checks: CMAKE_C_FLAGS and CMAKE_CXX_FLAGS overrides removed baseline MSVC defaults. These four timings are never scored. Superseded only by C/D hook-metadata reruns that preserve defaults.",
+      "case": "D"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-proof-repair\\world-world-1\\observation.json",
+      "observation": 1,
+      "error": "verifier-build failed: 1",
+      "case": "world"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-resume\\world-world-2\\observation.json",
+      "observation": 2,
+      "error": "The property 'FullName' cannot be found on this object. Verify that the property exists.",
+      "case": "world"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-verifier-repair\\world-pch-1\\observation.json",
+      "observation": 1,
+      "error": null,
+      "case": "pch"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-verifier-repair\\world-pch-2\\observation.json",
+      "observation": 2,
+      "error": "Unexpected PCH construction inventory",
+      "case": "pch"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-verifier-repair\\world-world-2\\observation.json",
+      "observation": 2,
+      "error": null,
+      "case": "world"
+    },
+    {
+      "record": "Q:\\opencv-build-study\\ci-msvc-20261208\\world-world-1\\observation.json",
+      "observation": 1,
+      "error": "Workload inventory differs from required 1015(+1 PCH) objects /8 binaries: 1017 / 13",
+      "case": "world"
+    }
+  ],
+  "failed_times_scored": false,
+  "evidence_confidence": "high: all14 accepted native exits, source/compiler/control flags, actual commands, object/path inventories,250 smoke tests and20 native numeric/image checks verified",
+  "raw_mixed_family_medians_are_not_causal_effect_estimates": true,
+  "performance_confidence": "low: hosted label mixed Cobalt100/200; only two observations per case, and most hardware-family-matched treatments have only one observation. Descriptive, not statistically conclusive.",
+  "validation": {
+    "accepted_observations": 14,
+    "status": "passed",
+    "cpu_family_confounding_requires_stratified_reporting": true,
+    "actual_completed_smoke_tests": 250,
+    "actual_backend_commands_equal_control_except_cgthreads": 8636,
+    "source_and_workload_pins_verified": true,
+    "verified_at_utc": "2026-12-08T13:04:02.6686565Z",
+    "actual_tmp_set_restore_records": 686,
+    "world_native_numeric_image_checks": 20,
+    "native_noops_or_failures_scored": false,
+    "exact_native_compiler_paths_verified": true,
+    "actual_project_property_records": 3430
+  },
+  "source_pins": {
+    "dinah_pr359": "f41c110ae6c49fc162593c423ead99fbab97a49f",
+    "opencv_modular": "db0380a7a0f76c4bd44fd1a21ebca5c1b072b402",
+    "opencv_world": "71d3237a093b60a27601c20e9ee6c3e52154e8b1"
+  },
+  "evidence_artifacts": [
+    {
+      "run": "48046388121",
+      "observation": "msvc-A-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121/artifacts/16162908507"
+    },
+    {
+      "run": "48046388121",
+      "observation": "msvc-A-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121/artifacts/16164253770"
+    },
+    {
+      "run": "48046388121",
+      "observation": "msvc-B-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121/artifacts/16163582634"
+    },
+    {
+      "run": "48046388121",
+      "observation": "msvc-B-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121/artifacts/16165500255"
+    },
+    {
+      "run": "48046388121",
+      "observation": "msvc-E-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121/artifacts/16163538597"
+    },
+    {
+      "run": "48046388121",
+      "observation": "msvc-E-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121/artifacts/16164356020"
+    },
+    {
+      "run": "48061492771",
+      "observation": "msvc-C-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48061492771/artifacts/16169027687"
+    },
+    {
+      "run": "48061492771",
+      "observation": "msvc-C-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48061492771/artifacts/16169732940"
+    },
+    {
+      "run": "48061492771",
+      "observation": "msvc-D-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48061492771/artifacts/16168853350"
+    },
+    {
+      "run": "48061492771",
+      "observation": "msvc-D-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48061492771/artifacts/16169832951"
+    },
+    {
+      "run": "48052233177",
+      "observation": "world-world-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48052233177/artifacts/16165366094"
+    },
+    {
+      "run": "48055544738",
+      "observation": "world-pch-1",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48055544738/artifacts/16164624123"
+    },
+    {
+      "run": "48055544738",
+      "observation": "world-pch-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48055544738/artifacts/16167000675"
+    },
+    {
+      "run": "48058377539",
+      "observation": "world-world-2",
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48058377539/artifacts/16166738995"
+    }
+  ],
+  "workflow_runs": [
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48046388121",
+      "executed_commit": "719a39391825048843453810d4d7dae6513a757e",
+      "scope": "native-cohort",
+      "status": "completed",
+      "id": 48046388121,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48061492771",
+      "executed_commit": "15de348cd0612c8ce2201e4bd8ff12f2f27882a8",
+      "scope": "backend-resume",
+      "status": "completed",
+      "id": 48061492771,
+      "conclusion": "success"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48045052836",
+      "executed_commit": "a09bab9f3a10df176ca0705de30cde41b27accb5",
+      "scope": "native-cohort",
+      "status": "completed",
+      "id": 48045052836,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48058957420",
+      "executed_commit": "74c49b179b354d941038895c90dc89d21ff33141",
+      "scope": "analysis",
+      "status": "completed",
+      "id": 48058957420,
+      "conclusion": "success"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48055907055",
+      "executed_commit": "2f2a31193dcef7066010a333f24e56848a019fd1",
+      "scope": "analysis",
+      "status": "completed",
+      "id": 48055907055,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48056915381",
+      "executed_commit": "ed44312a30d424e8985727e3025e4fbef0147c13",
+      "scope": "analysis",
+      "status": "completed",
+      "id": 48056915381,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48056504250",
+      "executed_commit": "b0c19edcd76c8d3d75b4d6f6c5da1d008c199182",
+      "scope": "analysis",
+      "status": "completed",
+      "id": 48056504250,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48057395847",
+      "executed_commit": "1db4ab4f63260fa9ace0b9cd8060a2d4d189fb4c",
+      "scope": "analysis",
+      "status": "completed",
+      "id": 48057395847,
+      "conclusion": "success"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48045916490",
+      "executed_commit": "096e823708dfabff6cda84d071d6bc8202f26e00",
+      "scope": "native-cohort",
+      "status": "completed",
+      "id": 48045916490,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48044693613",
+      "executed_commit": "0452392ab68ad817cb5a24e4822efc9d9c304b89",
+      "scope": "native-cohort",
+      "status": "completed",
+      "id": 48044693613,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48058377539",
+      "executed_commit": "d5b45c100ef06d83395d1122be908ab6b2c48e51",
+      "scope": "world-control2",
+      "status": "completed",
+      "id": 48058377539,
+      "conclusion": "success"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48049595102",
+      "executed_commit": "6a2dd4df418d86ff253ce55a867d51a6f721efe5",
+      "scope": "world",
+      "status": "completed",
+      "id": 48049595102,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48055544738",
+      "executed_commit": "2f2a31193dcef7066010a333f24e56848a019fd1",
+      "scope": "world-resume",
+      "status": "completed",
+      "id": 48055544738,
+      "conclusion": "failure"
+    },
+    {
+      "url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48052233177",
+      "executed_commit": "44a8b0136d8c63d1f82e501e2f58acb99c17335b",
+      "scope": "world",
+      "status": "completed",
+      "id": 48052233177,
+      "conclusion": "failure"
+    }
+  ],
+  "local_native_work": false,
+  "installations": false,
+  "production_defaults_changed": false,
+  "original_backend_observations_rejected": 4,
+  "report_path": "Q:\\opencv-build-study\\ci-msvc-20261208\\REPORT.md",
+  "public_report_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/blob/experiment/msvc-incremental-20261208/results/msvc-incremental-20261208/REPORT.md"
+}

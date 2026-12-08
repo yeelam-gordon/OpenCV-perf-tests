@@ -37,6 +37,12 @@ exclude unflagged scratch/Debug records, and reject a missing real C++ option.
 This fixes the demonstrated preflight-only proof-scope defect; failed attempts
 are retained and never scored.
 
+Backend options append through ClCompile AdditionalOptions, never by replacing
+CMAKE_C_FLAGS/CXX_FLAGS. The immutable accepted A cache supplies a four-property
+default-flags guard; accepted backend commands must equal A after removing only
+the requested cgthreads option. Original override-based C/D observations are
+retained but explicitly rejected by the study dispositions.
+
 The separate HOBL4.10 world submatrix uses source
 `71d3237a093b60a27601c20e9ee6c3e52154e8b1` and all23 unchanged definitions in
 `world-plan.json`, two observations per baseline/PCH case. Its own baseline

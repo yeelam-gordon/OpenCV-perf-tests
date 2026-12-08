@@ -1,0 +1,14 @@
+{
+  "accepted_observations": 14,
+  "status": "passed",
+  "cpu_family_confounding_requires_stratified_reporting": true,
+  "actual_completed_smoke_tests": 250,
+  "actual_backend_commands_equal_control_except_cgthreads": 8636,
+  "source_and_workload_pins_verified": true,
+  "verified_at_utc": "2026-12-08T13:04:02.6686565Z",
+  "actual_tmp_set_restore_records": 686,
+  "world_native_numeric_image_checks": 20,
+  "native_noops_or_failures_scored": false,
+  "exact_native_compiler_paths_verified": true,
+  "actual_project_property_records": 3430
+}

@@ -1,0 +1,9 @@
+{
+  "exclusions": [
+    {
+      "run_id": "48046388121",
+      "cases": ["C", "D"],
+      "reason": "Experimental-control rejection despite successful native/smoke checks: CMAKE_C_FLAGS and CMAKE_CXX_FLAGS overrides removed baseline MSVC defaults. These four timings are never scored. Superseded only by C/D hook-metadata reruns that preserve defaults."
+    }
+  ]
+}

@@ -12,7 +12,7 @@ $env:OPENCV_DOWNLOAD_PATH=Join-Path $root 'downloads'
 $env:CMAKE_BUILD_PARALLEL_LEVEL='8'
 . (Join-Path $repo 'ci\advisor-study\Harness.ps1')
 $plan=Get-Content (Join-Path $PSScriptRoot 'world-plan.json') -Raw | ConvertFrom-Json
-$row=[ordered]@{case=$Case;observation=$Observation;accepted=$false;status='preflight';source_commit=$plan.SourceCommit;workflow_commit=$env:GITHUB_SHA;run_id=$env:GITHUB_RUN_ID;runner_environment=$env:RUNNER_ENVIRONMENT;runner_name=$env:RUNNER_NAME;image=$env:ImageVersion;process_cpu_count=[Environment]::ProcessorCount;workload='Separate HOBL4.10 world; not pooled with modular current OpenCV';advisor_invoked=$false}
+$row=[ordered]@{case=$Case;observation=$Observation;accepted=$false;status='preflight';source_commit=$plan.SourceCommit;workflow_commit=$env:GITHUB_SHA;run_id=$env:GITHUB_RUN_ID;runner_environment=$env:RUNNER_ENVIRONMENT;runner_name=$env:RUNNER_NAME;image=$env:ImageVersion;process_cpu_count=[Environment]::ProcessorCount;cpu=@(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors);workload='Separate HOBL4.10 world; not pooled with modular current OpenCV';advisor_invoked=$false}
 function Save {$row | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $evidence 'observation.json')}
 function Checked($File,$Arguments,$Name,$Timeout=3300){
     $File=(Get-Command $File -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
@@ -77,12 +77,15 @@ try{
     $binaries=@(Get-ChildItem (Join-Path $out 'bin\Release') -File | Where-Object Extension -In @('.exe','.dll'))
     $row.binary_count=$binaries.Count
     $row.pch_count=@($projectInventory | Where-Object Extension -EQ '.pch').Count
-    $row.pch_object_count=@($projectInventory | Where-Object Name -EQ 'cmake_pch.cxx.obj').Count
+    $pchObjects=@($projectInventory | Where-Object {$_.Extension -eq '.obj' -and $_.Name -match '^cmake_pch(?:\.cxx)?\.obj$'})
+    $row.pch_object_count=$pchObjects.Count
+    $row.pch_object_paths=@($pchObjects | ForEach-Object {$_.FullName.Substring($out.Length+1)})
+    $row.pch_paths=@($projectInventory | Where-Object Extension -EQ '.pch' | ForEach-Object {$_.FullName.Substring($out.Length+1)})
     $expected=if($Case -eq 'pch'){1016}else{1015}
     if($row.object_count -ne $expected -or $row.binary_count -ne 8){throw "Workload inventory differs from required 1015(+1 PCH) objects /8 binaries: $($row.object_count) / $($row.binary_count)"}
     if(($Case -eq 'pch' -and ($row.pch_object_count -ne 1 -or $row.pch_count -ne 1)) -or ($Case -eq 'world' -and $row.pch_object_count -ne 0)){throw 'Unexpected PCH construction inventory'}
     $originalObjects=@(Get-Content (Join-Path $PSScriptRoot 'fixtures\world-original-objects.json') -Raw | ConvertFrom-Json)
-    $actualObjects=@($projectInventory | Where-Object {$_.Extension -eq '.obj' -and $_.Name -ne 'cmake_pch.cxx.obj'} | ForEach-Object {$_.FullName.Substring($out.Length+1)})
+    $actualObjects=@($projectInventory | Where-Object {$_.Extension -eq '.obj' -and $_.FullName -notin @($pchObjects.FullName)} | ForEach-Object {$_.FullName.Substring($out.Length+1)})
     $objectDifference=@(Compare-Object $originalObjects $actualObjects)
     $objectDifference | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'original-object-difference.json')
     if($objectDifference.Count){throw 'Original1015 world workload object paths differ'}

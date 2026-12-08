@@ -1,4 +1,5 @@
-param([ValidateSet('A','B','C','D','E')][string]$Case='A',[int]$Observation=1)
+param([ValidateSet('A','B','C','D','E')][string]$Case='A',[int]$Observation=1,
+    [string]$StudySlot='', [string]$SharedSource='', [string]$SharedDownloads='', [switch]$SkipFixtures)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference=$false
@@ -7,10 +8,18 @@ $evidence=Join-Path $repo 'msvc-evidence'
 $root=Join-Path $env:GITHUB_WORKSPACE 'msvc-work'
 $source=Join-Path $root 'opencv'
 $out=Join-Path $root 'build'
+if($StudySlot){
+    if($StudySlot -notmatch '^\d{2}-[AB]$'){throw 'Invalid paired slot'}
+    $evidence=Join-Path $repo "paired-evidence\modular\$StudySlot"
+    $root=Join-Path $env:GITHUB_WORKSPACE "msvc-work-$StudySlot"
+    $source=Join-Path $root 'opencv';$out=Join-Path $root 'build'
+}
+if($SharedSource){$source=$SharedSource}
 New-Item -ItemType Directory -Force $evidence,$root | Out-Null
 $env:TMP=Join-Path $root 'temp'; $env:TEMP=$env:TMP
 New-Item -ItemType Directory $env:TMP | Out-Null
 $env:OPENCV_DOWNLOAD_PATH=Join-Path $root 'downloads'
+if($SharedDownloads){$env:OPENCV_DOWNLOAD_PATH=$SharedDownloads}
 $env:OPENCV_FOR_THREADS_NUM='8'
 $env:OPENCV_TEST_REQUIRE_DATA='0'; $env:OPENCV_TEST_CHECK_OPTIONAL_DATA='0'
 $env:OPENCV_OPENCL_RUNTIME='disabled'
@@ -53,6 +62,7 @@ try {
     if($n -lt 1){$n=[int]$env:CMAKE_BUILD_PARALLEL_LEVEL}
     $native=@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true',"/p:ForceImportBeforeCppTargets=$hook")
     $row.shared_native_arguments=$native
+    if(-not $SkipFixtures){
     Test-CompileProofScope (Join-Path $root 'collector-regression') $evidence
     $fixture=Join-Path $root 'fixture'
     New-Item -ItemType Directory $fixture | Out-Null
@@ -77,8 +87,14 @@ add_library(fixture STATIC one.c two.cpp)
         Copy-Item $proof[0].FullName (Join-Path $evidence "fixture-$cg-tmp-proof.txt")
     }
     $row.preflight='passed C/CXX cgthreads1 and cgthreads2 actual-command and no-D9002 checks; TMP SetEnv/restoration fixture passed'
+    }else{
+        if(-not $StudySlot){throw 'Fixture omission allowed only for explicit same-VM paired validation'}
+        $row.preflight='existing validated collector; no additional backend/TMP fixture experiment'
+    }
     Save
-    $null=Checked git @('clone','--no-checkout','--filter=blob:none','https://github.com/opencv/opencv.git',$source) 'source-clone' 600
+    if(-not ($SharedSource -and (Test-Path (Join-Path $source '.git')))){
+        $null=Checked git @('clone','--no-checkout','--filter=blob:none','https://github.com/opencv/opencv.git',$source) 'source-clone' 600
+    }
     $null=Checked git @('-C',$source,'checkout','--detach',$row.source_commit) 'source-checkout' 600
     $head=(& git -C $source rev-parse HEAD).Trim()
     if($head -ne $row.source_commit){throw 'Source pin mismatch'}

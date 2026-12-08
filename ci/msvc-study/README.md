@@ -1,5 +1,20 @@
 # Bounded hosted incremental MSVC study
 
+## Authorized within-VM confirmation
+
+The original 14 accepted observations are exploratory because independent
+hosted VMs mixed CPU families. The follow-up workflow executes exactly two
+parallel hosted jobs: modular A/B/B/A (B adds Resource Manager), and separate
+world/pch/pch/world. No backend-thread or project-TMP workload reruns.
+Each observation uses a separate PowerShell process and brand-new output,
+temporary and install directories. Only pinned source/download caches and
+OS/file caches are shared inside a job; objects and PCH files are never reused.
+The first control gates the remaining three observations. Owned command
+descendants are verified exited after private-job cleanup outside timing, and
+compiler/MSBuild/ClServer processes must be absent between observations.
+Final recommendations use each job's within-VM medians only, never cross-family
+pooling. This is still only one VM and two observations per condition/workload.
+
 The immutable control is PR359 head `f41c110ae6c49fc162593c423ead99fbab97a49f`:
 `cmake --build <fresh> --config Release --parallel N -- /p:MultiProcCL=true /p:MultiProcMaxCount=N /p:EnforceProcessCountAcrossBuilds=true /p:EnableClServerMode=true`,
 where N is process-visible logical CPU count, with configured parallel fallback.

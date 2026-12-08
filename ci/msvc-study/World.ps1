@@ -1,14 +1,23 @@
-param([ValidateSet('world','pch')][string]$Case='world',[int]$Observation=1)
+param([ValidateSet('world','pch')][string]$Case='world',[int]$Observation=1,
+    [string]$StudySlot='', [string]$SharedSource='', [string]$SharedDownloads='')
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference=$false
 $repo=Split-Path (Split-Path $PSScriptRoot)
 $evidence=Join-Path $repo 'world-evidence'
 $root=Join-Path $env:GITHUB_WORKSPACE 'world-work'
 $source=Join-Path $root 'opencv';$out=Join-Path $root 'build'
+if($StudySlot){
+    if($StudySlot -notmatch '^\d{2}-(world|pch)$'){throw 'Invalid paired slot'}
+    $evidence=Join-Path $repo "paired-evidence\world\$StudySlot"
+    $root=Join-Path $env:GITHUB_WORKSPACE "world-work-$StudySlot"
+    $source=Join-Path $root 'opencv';$out=Join-Path $root 'build'
+}
+if($SharedSource){$source=$SharedSource}
 New-Item -ItemType Directory -Force $evidence,$root | Out-Null
 $env:TMP=Join-Path $root 'temp';$env:TEMP=$env:TMP
 New-Item -ItemType Directory $env:TMP | Out-Null
 $env:OPENCV_DOWNLOAD_PATH=Join-Path $root 'downloads'
+if($SharedDownloads){$env:OPENCV_DOWNLOAD_PATH=$SharedDownloads}
 $env:CMAKE_BUILD_PARALLEL_LEVEL='8'
 . (Join-Path $repo 'ci\advisor-study\Harness.ps1')
 $plan=Get-Content (Join-Path $PSScriptRoot 'world-plan.json') -Raw | ConvertFrom-Json
@@ -45,7 +54,9 @@ try{
     $row.verifier_adapter_compile=Invoke-OwnedBatch "call `"$vcvars`" arm64 -vcvars_ver=$($selected.toolset_directory) >nul && cl /nologo /EHsc /MD /O2 `"$preflightSource`" /Fo`"$root\verifier-adapter.obj`" /Fe`"$preflightExe`"" 'verifier-adapter-compile'
     $row.verifier_adapter_run=Checked $preflightExe @() 'verifier-adapter-run' 30
     & cmake --version | Set-Content (Join-Path $evidence 'cmake-version.txt')
-    $null=Checked git @('clone','--no-checkout','--filter=blob:none','https://github.com/opencv/opencv.git',$source) 'source-clone' 600
+    if(-not ($SharedSource -and (Test-Path (Join-Path $source '.git')))){
+        $null=Checked git @('clone','--no-checkout','--filter=blob:none','https://github.com/opencv/opencv.git',$source) 'source-clone' 600
+    }
     $null=Checked git @('-C',$source,'checkout','--detach',$plan.SourceCommit) 'source-checkout' 600
     if((& git -C $source rev-parse HEAD).Trim() -ne $plan.SourceCommit){throw 'Source pin mismatch'}
     $defines=@($plan.OriginalPrepArguments | Where-Object {$_ -like '-D*'})

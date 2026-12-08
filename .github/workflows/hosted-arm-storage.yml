@@ -1,212 +1,37 @@
-name: Bounded MSVC incremental study 20261208
+name: Bounded within-VM MSVC paired validation 20261208
 on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Resume only the independent workload whose harness proof needed repair
+        description: One authorized cohort, exactly two hosted jobs with sequential ABBA
         type: choice
-        options: [all, modular, backend-resume, world, world-resume, world-control2, analysis]
-        default: all
+        options: [paired]
+        default: paired
 permissions:
   contents: read
-  actions: read
 concurrency:
-  group: msvc-incremental-${{ github.ref }}-${{ inputs.scope || 'all' }}
+  group: msvc-within-vm-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  baseline:
-    if: inputs.scope == 'all' || inputs.scope == 'modular'
-    name: Baseline A1 fail-fast gate
+  paired:
+    name: Same VM ABBA ${{ matrix.workload }}
     runs-on: windows-11-arm
-    timeout-minutes: 75
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        workload: [modular, world]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Preflight fixtures and fresh baseline
+      - name: Four fresh builds control candidate candidate control, baseline fail-fast
         shell: pwsh
-        run: .\ci\msvc-study\Run.ps1 -Case A -Observation 1
+        run: .\ci\msvc-study\Paired.ps1 -Workload '${{ matrix.workload }}'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: msvc-A-1
-          path: msvc-evidence
-          if-no-files-found: error
-  world-baseline:
-    if: inputs.scope == 'all' || inputs.scope == 'world'
-    name: Separate world baseline1 gate
-    runs-on: windows-11-arm
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: .\ci\msvc-study\World.ps1 -Case world -Observation 1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: world-world-1
-          path: world-evidence
-          if-no-files-found: error
-  world-pch:
-    if: always() && (needs.world-baseline.result == 'success' || (inputs.scope == 'world-resume' && needs.world-resume-gate.result == 'success'))
-    name: Separate world ${{ matrix.case }} observation ${{ matrix.observation }}
-    needs: [world-baseline, world-resume-gate]
-    runs-on: windows-11-arm
-    timeout-minutes: 75
-    strategy:
-      fail-fast: true
-      max-parallel: 3
-      matrix:
-        include:
-          - {case: world, observation: 2}
-          - {case: pch, observation: 1}
-          - {case: pch, observation: 2}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: .\ci\msvc-study\World.ps1 -Case '${{ matrix.case }}' -Observation ${{ matrix.observation }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: world-${{ matrix.case }}-${{ matrix.observation }}
-          path: world-evidence
-          if-no-files-found: error
-  observations:
-    name: Case ${{ matrix.case }} observation ${{ matrix.observation }}
-    needs: baseline
-    runs-on: windows-11-arm
-    timeout-minutes: 75
-    strategy:
-      fail-fast: true
-      max-parallel: 9
-      matrix:
-        include:
-          - {case: A, observation: 2}
-          - {case: B, observation: 1}
-          - {case: B, observation: 2}
-          - {case: C, observation: 1}
-          - {case: C, observation: 2}
-          - {case: D, observation: 1}
-          - {case: D, observation: 2}
-          - {case: E, observation: 1}
-          - {case: E, observation: 2}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Preflight fixtures and fresh observation
-        shell: pwsh
-        run: .\ci\msvc-study\Run.ps1 -Case '${{ matrix.case }}' -Observation ${{ matrix.observation }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: msvc-${{ matrix.case }}-${{ matrix.observation }}
-          path: msvc-evidence
-          if-no-files-found: error
-  cpu-evidence:
-    if: inputs.scope == 'analysis'
-    name: Replay three retained binlogs for CPU metadata only
-    runs-on: windows-11-arm
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: .\ci\msvc-study\Read-CpuEvidence.ps1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: cpu-replay-metadata
-          path: cpu-evidence\cpu-environment.json
-          if-no-files-found: error
-  world-resume-gate:
-    if: inputs.scope == 'world-resume' || inputs.scope == 'world-control2'
-    name: Verify already accepted immutable world baseline before resuming missing observations
-    runs-on: windows-11-arm
-    timeout-minutes: 10
-    steps:
-      - shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference='Stop'
-          if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted isolation required'}
-          $h=@{Authorization="Bearer $env:GH_TOKEN";Accept='application/vnd.github+json'}
-          $api='https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests'
-          $art=@((Invoke-RestMethod "$api/actions/runs/48052233177/artifacts" -Headers $h).artifacts | Where-Object name -EQ 'world-world-1')
-          if($art.Count -ne 1){throw 'No unique prior baseline artifact'}
-          Invoke-WebRequest $art[0].archive_download_url -Headers $h -OutFile baseline.zip
-          Expand-Archive baseline.zip baseline
-          $r=Get-Content baseline\observation.json -Raw | ConvertFrom-Json
-          if(-not $r.accepted -or $r.case -ne 'world' -or $r.observation -ne 1 -or $r.source_commit -ne '71d3237a093b60a27601c20e9ee6c3e52154e8b1' -or $r.workflow_commit -ne '44a8b0136d8c63d1f82e501e2f58acb99c17335b' -or -not $r.original_1015_object_paths_identical -or -not $r.original_eight_binary_names_identical -or $r.verifier.exit_code -ne 0){throw 'Prior baseline gate did not pass exact required native and inventory evidence'}
-          Write-Host 'Immutable prior world baseline1 accepted; only world2 and PCH1/PCH2 may resume.'
-  world-control2:
-    if: inputs.scope == 'world-control2'
-    needs: world-resume-gate
-    name: Only remaining world control observation2
-    runs-on: windows-11-arm
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: .\ci\msvc-study\World.ps1 -Case world -Observation 2
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: world-world-2
-          path: world-evidence
-          if-no-files-found: error
-  modular-resume-gate:
-    if: inputs.scope == 'backend-resume'
-    name: Verify immutable accepted exact-Dinah baseline before corrected backend observations
-    runs-on: windows-11-arm
-    timeout-minutes: 10
-    steps:
-      - shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference='Stop'
-          if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted isolation required'}
-          $h=@{Authorization="Bearer $env:GH_TOKEN";Accept='application/vnd.github+json'}
-          $api='https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests'
-          $art=@((Invoke-RestMethod "$api/actions/runs/48046388121/artifacts" -Headers $h).artifacts | Where-Object name -EQ 'msvc-A-1')
-          if($art.Count -ne 1){throw 'No unique prior Dinah baseline artifact'}
-          Invoke-WebRequest $art[0].archive_download_url -Headers $h -OutFile baseline.zip
-          Expand-Archive baseline.zip baseline
-          $r=Get-Content baseline\observation.json -Raw | ConvertFrom-Json
-          if(-not $r.accepted -or $r.case -ne 'A' -or $r.source_commit -ne 'db0380a7a0f76c4bd44fd1a21ebca5c1b072b402' -or $r.workflow_commit -ne '719a39391825048843453810d4d7dae6513a757e' -or $r.object_count -ne 2161 -or $r.build.exit_code -ne 0 -or ($r.smoke.passed -join ',') -ne '18,7'){throw 'Exact prior native/smoke baseline gate did not pass'}
-          Write-Host 'Immutable Dinah A1 accepted; only corrected C1/C2/D1/D2 may resume.'
-  backend-observations:
-    if: inputs.scope == 'backend-resume'
-    needs: modular-resume-gate
-    name: Corrected case ${{ matrix.case }} observation ${{ matrix.observation }} preserving compiler defaults
-    runs-on: windows-11-arm
-    timeout-minutes: 75
-    strategy:
-      fail-fast: true
-      max-parallel: 4
-      matrix:
-        case: [C, D]
-        observation: [1, 2]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: .\ci\msvc-study\Run.ps1 -Case '${{ matrix.case }}' -Observation ${{ matrix.observation }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: msvc-${{ matrix.case }}-${{ matrix.observation }}
-          path: msvc-evidence
+          name: paired-${{ matrix.workload }}
+          path: paired-evidence
           if-no-files-found: error

@@ -22,6 +22,12 @@ function Invoke-Logged {
     $before = Get-ExperimentResources
     $native = [OpenCvAdvisorExperiment.OwnedCommand]::Run(
         $File, $Arguments, "$Prefix.stdout.txt", "$Prefix.stderr.txt", (Get-Location).Path, $TimeoutSeconds)
+    if($env:MSVC_STUDY_VERIFY_CLEANUP -eq '1'){
+        $remaining=@(foreach($pidOwned in $native.ClosedJobProcessIds){
+            Get-Process -Id $pidOwned -ErrorAction SilentlyContinue
+        })
+        if($remaining.Count){throw "Owned descendants survived private-job cleanup: $($remaining.Id -join ',')"}
+    }
     $result = [pscustomobject]@{
         command = $command
         exit_code = $native.ExitCode
@@ -31,6 +37,9 @@ function Invoke-Logged {
         closed_owned_job_pids = $native.ClosedJobProcessIds
         resources_before = $before
         resources_after = Get-ExperimentResources
+    }
+    if($env:MSVC_STUDY_VERIFY_CLEANUP -eq '1'){
+        $result | Add-Member owned_descendants_verified_exited $true
     }
     $result | ConvertTo-Json -Depth 8 | Set-Content "$Prefix.result.json"
     Write-Host ('COMMAND_RESULT ' + ($result | ConvertTo-Json -Depth 8 -Compress))

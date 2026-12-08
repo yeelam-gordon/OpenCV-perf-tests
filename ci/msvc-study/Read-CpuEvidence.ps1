@@ -7,9 +7,15 @@ New-Item -ItemType Directory -Force $root | Out-Null
 $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs=@(& $vswhere -products '*' -version '[18.0,19.0)' -format json | ConvertFrom-Json)[0]
 $engine=Join-Path $vs.installationPath 'MSBuild\Current\Bin\arm64'
+$engineRoot=Split-Path $engine
+$buildAssembly=$null
 foreach($dll in @('Microsoft.Build.Framework.dll','Microsoft.NET.StringTools.dll','Microsoft.Build.dll')){
     $path=Join-Path $engine $dll
-    if(Test-Path $path){[void][Reflection.Assembly]::LoadFrom($path)}
+    if(-not (Test-Path $path)){$path=Join-Path $engineRoot $dll}
+    if(-not (Test-Path $path)){throw "Installed MSBuild dependency missing: $dll"}
+    $assembly=[Reflection.Assembly]::LoadFrom($path)
+    Write-Host "REPLAY_ASSEMBLY $($assembly.FullName) PATH=$path"
+    if($dll -eq 'Microsoft.Build.dll'){$buildAssembly=$assembly}
 }
 $results=@()
 $requests=@(
@@ -29,7 +35,9 @@ foreach($request in $requests){
         $observation=Get-Content (Join-Path $directory 'observation.json') -Raw | ConvertFrom-Json
         if(-not $observation.accepted){throw 'CPU calibration/analysis cannot use a rejected observation'}
         $cpu=[ordered]@{}
-        $handler=[Microsoft.Build.Framework.BuildStartedEventHandler]{
+        $replay=[Activator]::CreateInstance($buildAssembly.GetType('Microsoft.Build.Logging.BinaryLogReplayEventSource',$true))
+        $eventInfo=$replay.GetType().GetEvent('BuildStarted')
+        $callback={
             param($sender,$eventArgs)
             foreach($key in @('PROCESSOR_IDENTIFIER','PROCESSOR_ARCHITECTURE','PROCESSOR_LEVEL','PROCESSOR_REVISION','NUMBER_OF_PROCESSORS')){
                 if($eventArgs.BuildEnvironment -and $eventArgs.BuildEnvironment[$key]){
@@ -37,7 +45,7 @@ foreach($request in $requests){
                 }
             }
         }
-        $replay=[Microsoft.Build.Logging.BinaryLogReplayEventSource]::new()
+        $handler=[System.Management.Automation.LanguagePrimitives]::ConvertTo($callback,$eventInfo.EventHandlerType)
         try{
             $replay.add_BuildStarted($handler)
             $replay.Replay((Join-Path $directory 'native.binlog'))

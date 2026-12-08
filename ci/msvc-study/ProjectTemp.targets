@@ -1,0 +1,19 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="StudyRecordProperties" BeforeTargets="BeforeClCompile">
+    <WriteLinesToFile File="$(MSBuildProjectDirectory)\$(MSBuildProjectName).study-properties.txt" Lines="project=$(MSBuildProjectFullPath);UseMSBuildResourceManager=$(UseMSBuildResourceManager);MultiProcCL=$(MultiProcCL);MultiProcMaxCount=$(MultiProcMaxCount);EnforceProcessCountAcrossBuilds=$(EnforceProcessCountAcrossBuilds);EnableClServerMode=$(EnableClServerMode);StudyProjectTemp=$(StudyProjectTemp)" Overwrite="true" />
+  </Target>
+  <Target Name="StudySetProjectTemp" BeforeTargets="BeforeClCompile" Condition="'$(StudyProjectTemp)' == 'true'">
+    <PropertyGroup>
+      <StudyOriginalTMP>$([System.Environment]::GetEnvironmentVariable('TMP'))</StudyOriginalTMP>
+      <IntDirFullPath Condition="'$(IntDirFullPath)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntDir)'))</IntDirFullPath>
+      <StudyTMP>$(IntDirFullPath)study-tmp</StudyTMP>
+    </PropertyGroup>
+    <MakeDir Directories="$(StudyTMP)" />
+    <SetEnv Name="TMP" Value="$(StudyTMP)" Prefix="false" />
+    <WriteLinesToFile File="$(IntDirFullPath)study-tmp-proof.txt" Lines="project=$(MSBuildProjectFullPath);set=$([System.Environment]::GetEnvironmentVariable('TMP'));expected=$(StudyTMP)" Overwrite="true" />
+  </Target>
+  <Target Name="StudyRestoreProjectTemp" BeforeTargets="AfterClCompile" Condition="'$(StudyProjectTemp)' == 'true'">
+    <SetEnv Name="TMP" Value="$(StudyOriginalTMP)" Prefix="false" />
+    <WriteLinesToFile File="$(IntDirFullPath)study-tmp-proof.txt" Lines="restored=$([System.Environment]::GetEnvironmentVariable('TMP'));original=$(StudyOriginalTMP)" Overwrite="false" />
+  </Target>
+</Project>

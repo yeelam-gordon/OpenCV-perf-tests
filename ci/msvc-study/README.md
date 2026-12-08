@@ -1,0 +1,34 @@
+# Bounded hosted incremental MSVC study
+
+The immutable control is PR359 head `f41c110ae6c49fc162593c423ead99fbab97a49f`:
+`cmake --build <fresh> --config Release --parallel N -- /p:MultiProcCL=true /p:MultiProcMaxCount=N /p:EnforceProcessCountAcrossBuilds=true /p:EnableClServerMode=true`,
+where N is process-visible logical CPU count, with configured parallel fallback.
+No `/nr:false`, analysis resolver, compiler cache, source changes, or installations.
+
+Cases: A control, B adds only `UseMSBuildResourceManager=true`, C/D add only
+`/cgthreads1` or `/cgthreads2` to both C and C++ flags, E adds only per-project TMP.
+All cases import the same hook and record the same execution-time properties;
+the TMP portion is a no-op except E. A native binary log is enabled identically.
+The TMP target uses `SetEnv` before `BeforeClCompile`, a directory under
+`IntDirFullPath`, and restores TMP before `AfterClCompile`.
+
+Two fresh observations per case. A1 must pass preflight, full build and
+18 core + 7 imgproc smoke tests before the other nine separate hosted VMs start.
+Matrix fail-fast prevents prolonged execution after a newly detected failure.
+Each VM validates actual C/C++ cgthreads switches and no D9002, and actual TMP
+set/restore execution in tiny remote fixtures before its workload.
+
+Only standard GitHub-hosted `windows-11-arm` is permitted. Installed native
+ARM64 v143 14.44.35207 / compiler19.44 is mandatory; inventory is retained,
+and absence fails before full work. Known-broken19.52 is never selected.
+Full unchanged OpenCV pin remains `db0380a7a0f76c4bd44fd1a21ebca5c1b072b402`;
+flags remain `/Z7`, examples ON, nonfree ON, Release, OpenCL OFF.
+
+Native time excludes configure, fixture/preflight, smoke, and evidence extraction.
+The retained accepted study's owned-job helper is reused unchanged; process/node
+reuse and cleanup lifecycle are identical across cases, outside measured clocks.
+Compiler tlogs, binary logs, executed property records, inventories, smoke XML,
+source cleanliness, exact commands, resources, and environment are retained.
+Failed or native-noop observations are never scored. Separate VMs introduce
+between-machine noise; two observations cannot establish statistical significance.
+No local native command is run by publication or monitoring.

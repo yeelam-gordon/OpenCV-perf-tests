@@ -1,0 +1,100 @@
+name: Bounded MSVC incremental study 20261208
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: msvc-incremental-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  baseline:
+    name: Baseline A1 fail-fast gate
+    runs-on: windows-11-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Preflight fixtures and fresh baseline
+        shell: pwsh
+        run: .\ci\msvc-study\Run.ps1 -Case A -Observation 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: msvc-A-1
+          path: msvc-evidence
+          if-no-files-found: error
+  world-baseline:
+    name: Separate world baseline1 gate
+    needs: baseline
+    runs-on: windows-11-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: .\ci\msvc-study\World.ps1 -Case world -Observation 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: world-world-1
+          path: world-evidence
+          if-no-files-found: error
+  world-pch:
+    name: Separate world ${{ matrix.case }} observation ${{ matrix.observation }}
+    needs: world-baseline
+    runs-on: windows-11-arm
+    timeout-minutes: 75
+    strategy:
+      fail-fast: true
+      max-parallel: 3
+      matrix:
+        include:
+          - {case: world, observation: 2}
+          - {case: pch, observation: 1}
+          - {case: pch, observation: 2}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: .\ci\msvc-study\World.ps1 -Case '${{ matrix.case }}' -Observation ${{ matrix.observation }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: world-${{ matrix.case }}-${{ matrix.observation }}
+          path: world-evidence
+          if-no-files-found: error
+  observations:
+    name: Case ${{ matrix.case }} observation ${{ matrix.observation }}
+    needs: baseline
+    runs-on: windows-11-arm
+    timeout-minutes: 75
+    strategy:
+      fail-fast: true
+      max-parallel: 9
+      matrix:
+        include:
+          - {case: A, observation: 2}
+          - {case: B, observation: 1}
+          - {case: B, observation: 2}
+          - {case: C, observation: 1}
+          - {case: C, observation: 2}
+          - {case: D, observation: 1}
+          - {case: D, observation: 2}
+          - {case: E, observation: 1}
+          - {case: E, observation: 2}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Preflight fixtures and fresh observation
+        shell: pwsh
+        run: .\ci\msvc-study\Run.ps1 -Case '${{ matrix.case }}' -Observation ${{ matrix.observation }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: msvc-${{ matrix.case }}-${{ matrix.observation }}
+          path: msvc-evidence
+          if-no-files-found: error

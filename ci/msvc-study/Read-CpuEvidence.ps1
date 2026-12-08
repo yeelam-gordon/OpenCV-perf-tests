@@ -50,6 +50,8 @@ foreach($request in $requests){
         $cpu=[ordered]@{}
         $replay=[Activator]::CreateInstance($buildAssembly.GetType('Microsoft.Build.Logging.BinaryLogReplayEventSource',$true))
         $eventInfo=$replay.GetType().GetEvent('BuildStarted')
+        $projectEvent=$replay.GetType().GetEvent('ProjectStarted')
+        $statusEvent=$replay.GetType().GetEvent('StatusEventRaised')
         $callback={
             param($sender,$eventArgs)
             foreach($key in @('PROCESSOR_IDENTIFIER','PROCESSOR_ARCHITECTURE','PROCESSOR_LEVEL','PROCESSOR_REVISION','NUMBER_OF_PROCESSORS')){
@@ -59,11 +61,30 @@ foreach($request in $requests){
             }
         }
         $handler=[System.Management.Automation.LanguagePrimitives]::ConvertTo($callback,$eventInfo.EventHandlerType)
+        $propertyCallback={
+            param($sender,$eventArgs)
+            if($cpu['PROCESSOR_IDENTIFIER']){return}
+            if($eventArgs.PSObject.Properties.Name -notcontains 'Properties'){return}
+            foreach($property in $eventArgs.Properties){
+                $key=$property.Key
+                if(-not $key){$key=$property.Name}
+                if($key -notin @('PROCESSOR_IDENTIFIER','PROCESSOR_ARCHITECTURE','PROCESSOR_LEVEL','PROCESSOR_REVISION','NUMBER_OF_PROCESSORS')){continue}
+                $value=$property.Value
+                if($null -eq $value){$value=$property.EvaluatedValue}
+                if($null -ne $value){$cpu[$key]=[string]$value}
+            }
+        }
+        $projectHandler=[System.Management.Automation.LanguagePrimitives]::ConvertTo($propertyCallback,$projectEvent.EventHandlerType)
+        $statusHandler=[System.Management.Automation.LanguagePrimitives]::ConvertTo($propertyCallback,$statusEvent.EventHandlerType)
         try{
             $replay.add_BuildStarted($handler)
+            $replay.add_ProjectStarted($projectHandler)
+            $replay.add_StatusEventRaised($statusHandler)
             $replay.Replay((Join-Path $directory 'native.binlog'))
         }finally{
             $replay.remove_BuildStarted($handler)
+            $replay.remove_ProjectStarted($projectHandler)
+            $replay.remove_StatusEventRaised($statusHandler)
             if($replay -is [IDisposable]){$replay.Dispose()}
         }
         $knownName=if($observation.PSObject.Properties.Name -contains 'cpu'){@($observation.cpu.Name)}else{@()}

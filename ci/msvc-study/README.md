@@ -15,7 +15,7 @@ The TMP target uses `SetEnv` before `BeforeClCompile`, a directory under
 Two fresh observations per case. A1 must pass preflight, full build and
 18 core + 7 imgproc smoke tests before the other nine separate hosted VMs start.
 Matrix fail-fast prevents prolonged execution after a newly detected failure.
-Each VM validates actual C/C++ cgthreads switches and no D9002, and actual TMP
+Each modular VM validates actual C/C++ cgthreads switches and no D9002, and actual TMP
 set/restore execution in tiny remote fixtures before its workload.
 
 Only standard GitHub-hosted `windows-11-arm` is permitted. Installed native
@@ -44,5 +44,16 @@ gates the other three world observations independently from the modular gate.
 The PCH-only hook, install,8-binary/original1015-object-path parity plus one
 PCH object, valid PCH create/use and five native numeric/image checks are required.
 No world timings are pooled with modular results.
+
+The VS generator names its PCH output `cmake_pch.obj`/`cmake_pch.pch`, rather
+than the Ninja-style `cmake_pch.cxx.obj`. Accept exactly one generator-native PCH
+object only when all original1015 object paths remain identical.
+An immutable accepted baseline artifact gates scoped resumes; completed accepted
+observations are not repeated when a deterministic proof-only defect is fixed.
+
+The hosted label was observed to mix Cobalt100 and Cobalt200. Raw mixed-family
+median differences are not causal flag effects. Retain each CPU label and show
+same-family descriptive comparisons, with their smaller sample counts.
+Read-only binlog replay is a separate metadata job; it performs no native build.
 
 No local native command is run by publication or monitoring.

@@ -66,8 +66,8 @@ add_library(fixture STATIC one.c two.cpp)
     # Validate both compiler options and real TMP target execution before any full build.
     foreach($cg in 1,2){
         $fb=Join-Path $root "fixture-$cg"
-        $null=Checked cmake (@('-S',$fixture,'-B',$fb,"-DCMAKE_C_FLAGS=/cgthreads$cg","-DCMAKE_CXX_FLAGS=/cgthreads$cg")+$common) "fixture-$cg-configure" 300
-        $null=Checked cmake (@('--build',$fb,'--config','Release','--parallel',"$n",'--')+$native+@('/p:StudyProjectTemp=true',"/bl:$(Join-Path $evidence "fixture-$cg.binlog")")) "fixture-$cg-build" 300
+        $null=Checked cmake (@('-S',$fixture,'-B',$fb)+$common) "fixture-$cg-configure" 300
+        $null=Checked cmake (@('--build',$fb,'--config','Release','--parallel',"$n",'--')+$native+@("/p:StudyBackendThreads=$cg",'/p:StudyProjectTemp=true',"/bl:$(Join-Path $evidence "fixture-$cg.binlog")")) "fixture-$cg-build" 300
         Assert-NoIgnored (Join-Path $evidence "fixture-$cg-build")
         $null=Export-CompileProof $fb (Join-Path $evidence "fixture-$cg-commands") "/cgthreads$cg"
         $proof=@(Get-ChildItem $fb -Recurse -Filter 'study-tmp-proof.txt')
@@ -90,11 +90,15 @@ add_library(fixture STATIC one.c two.cpp)
     $flag=''
     if($Case -in @('C','D')){
         $flag=if($Case -eq 'C'){'/cgthreads1'}else{'/cgthreads2'}
-        $cfg+=@("-DCMAKE_C_FLAGS=$flag","-DCMAKE_CXX_FLAGS=$flag")
     }
     $row.status='configuring'; Save
     $row.configure=Checked cmake $cfg 'configure' 900
     Copy-Item (Join-Path $out 'CMakeCache.txt') $evidence
+    $baselineFlags=Get-Content (Join-Path $PSScriptRoot 'fixtures\baseline-cmake-flags.json') -Raw | ConvertFrom-Json
+    foreach($property in $baselineFlags.PSObject.Properties){
+        $line=@(Get-Content (Join-Path $out 'CMakeCache.txt') | Where-Object {$_ -like "$($property.Name):STRING=*"})
+        if($line.Count -ne 1 -or $line[0].Split('=',2)[1] -ne $property.Value){throw "Baseline compiler defaults changed: $($property.Name)"}
+    }
     foreach($lang in @('C','CXX')){
         $compiler=@(Get-ChildItem (Join-Path $out 'CMakeFiles') -Recurse -Filter "CMake${lang}Compiler.cmake")
         if($compiler.Count -ne 1){throw 'Ambiguous compiler'}
@@ -108,6 +112,8 @@ add_library(fixture STATIC one.c two.cpp)
     $argsNative=@($native)
     if($Case -eq 'B'){$argsNative+='/p:UseMSBuildResourceManager=true'}
     if($Case -eq 'E'){$argsNative+='/p:StudyProjectTemp=true'}
+    if($Case -eq 'C'){$argsNative+='/p:StudyBackendThreads=1'}
+    if($Case -eq 'D'){$argsNative+='/p:StudyBackendThreads=2'}
     $argsNative+="/bl:$(Join-Path $evidence 'native.binlog')"
     $row.native_arguments=$argsNative
     $row.status='building'; Save

@@ -1,4 +1,12 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemDefinitionGroup Condition="'$(StudyBackendThreads)' != ''">
+    <ClCompile>
+      <AdditionalOptions>%(AdditionalOptions) /cgthreads$(StudyBackendThreads)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <Target Name="StudyValidateBackend" BeforeTargets="PrepareForBuild" Condition="'$(StudyBackendThreads)' != ''">
+    <Error Condition="'$(StudyBackendThreads)' != '1' and '$(StudyBackendThreads)' != '2'" Text="Backend thread option must be1 or2." />
+  </Target>
   <Target Name="StudyRecordProperties" BeforeTargets="BeforeClCompile" Condition="'@(ClCompile)' != ''">
     <WriteLinesToFile File="$(MSBuildProjectDirectory)\$(MSBuildProjectName).study-properties.txt" Lines="project=$(MSBuildProjectFullPath);UseMSBuildResourceManager=$(UseMSBuildResourceManager);MultiProcCL=$(MultiProcCL);MultiProcMaxCount=$(MultiProcMaxCount);EnforceProcessCountAcrossBuilds=$(EnforceProcessCountAcrossBuilds);EnableClServerMode=$(EnableClServerMode);StudyProjectTemp=$(StudyProjectTemp)" Overwrite="true" />
   </Target>

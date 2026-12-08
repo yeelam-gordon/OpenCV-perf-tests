@@ -5,7 +5,7 @@ on:
       scope:
         description: Resume only the independent workload whose harness proof needed repair
         type: choice
-        options: [all, modular, world, world-resume, world-control2, analysis]
+        options: [all, modular, backend-resume, world, world-resume, world-control2, analysis]
         default: all
 permissions:
   contents: read
@@ -164,4 +164,49 @@ jobs:
         with:
           name: world-world-2
           path: world-evidence
+          if-no-files-found: error
+  modular-resume-gate:
+    if: inputs.scope == 'backend-resume'
+    name: Verify immutable accepted exact-Dinah baseline before corrected backend observations
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted isolation required'}
+          $h=@{Authorization="Bearer $env:GH_TOKEN";Accept='application/vnd.github+json'}
+          $api='https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests'
+          $art=@((Invoke-RestMethod "$api/actions/runs/48046388121/artifacts" -Headers $h).artifacts | Where-Object name -EQ 'msvc-A-1')
+          if($art.Count -ne 1){throw 'No unique prior Dinah baseline artifact'}
+          Invoke-WebRequest $art[0].archive_download_url -Headers $h -OutFile baseline.zip
+          Expand-Archive baseline.zip baseline
+          $r=Get-Content baseline\observation.json -Raw | ConvertFrom-Json
+          if(-not $r.accepted -or $r.case -ne 'A' -or $r.source_commit -ne 'db0380a7a0f76c4bd44fd1a21ebca5c1b072b402' -or $r.workflow_commit -ne '719a39391825048843453810d4d7dae6513a757e' -or $r.object_count -ne 2161 -or $r.build.exit_code -ne 0 -or ($r.smoke.passed -join ',') -ne '18,7'){throw 'Exact prior native/smoke baseline gate did not pass'}
+          Write-Host 'Immutable Dinah A1 accepted; only corrected C1/C2/D1/D2 may resume.'
+  backend-observations:
+    if: inputs.scope == 'backend-resume'
+    needs: modular-resume-gate
+    name: Corrected case ${{ matrix.case }} observation ${{ matrix.observation }} preserving compiler defaults
+    runs-on: windows-11-arm
+    timeout-minutes: 75
+    strategy:
+      fail-fast: true
+      max-parallel: 4
+      matrix:
+        case: [C, D]
+        observation: [1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: .\ci\msvc-study\Run.ps1 -Case '${{ matrix.case }}' -Observation ${{ matrix.observation }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: msvc-${{ matrix.case }}-${{ matrix.observation }}
+          path: msvc-evidence
           if-no-files-found: error

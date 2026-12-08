@@ -16,6 +16,7 @@ $env:OPENCV_TEST_REQUIRE_DATA='0'; $env:OPENCV_TEST_CHECK_OPTIONAL_DATA='0'
 $env:OPENCV_OPENCL_RUNTIME='disabled'
 $env:CMAKE_BUILD_PARALLEL_LEVEL='8'
 . (Join-Path $repo 'ci\advisor-study\Harness.ps1')
+. (Join-Path $PSScriptRoot 'CompileProof.ps1')
 $row=[ordered]@{
     case=$Case; observation=$Observation; status='preflight'; accepted=$false
     workflow_commit=$env:GITHUB_SHA; run_id=$env:GITHUB_RUN_ID
@@ -37,29 +38,6 @@ function Checked($File,$Arguments,$Name,$Timeout=3300) {
 function Assert-NoIgnored($Prefix) {
     if(Select-String -Path "$Prefix.stdout.txt","$Prefix.stderr.txt" -Pattern 'D9002|ignoring unknown option' -Quiet){throw "Compiler ignored a switch: $Prefix"}
 }
-function Export-CompileProof($Build,$Destination,[string]$ExpectedFlag='') {
-    New-Item -ItemType Directory -Force $Destination | Out-Null
-    $files=@(Get-ChildItem $Build -Recurse -Filter 'CL.command*.tlog' -File)
-    $records=@(); $c=0; $cpp=0
-    foreach($f in $files){
-        $relative=$f.FullName.Substring($Build.Length+1)
-        $target=Join-Path $Destination $relative
-        New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-        Copy-Item $f.FullName $target
-        $lines=@(Get-Content $f.FullName)
-        for($i=0;$i -lt $lines.Count-1;$i++){
-            if($lines[$i] -notmatch '^\^'){continue}
-            $src=$lines[$i].Substring(1); $cmd=$lines[$i+1]
-            if($ExpectedFlag -and $cmd -notmatch [regex]::Escape($ExpectedFlag)){throw "Missing $ExpectedFlag in evaluated command for $src"}
-            if($src -match '(?i)\.c$'){$c++}
-            if($src -match '(?i)\.(cpp|cxx|cc)$'){$cpp++}
-            $records += [pscustomobject]@{source=$src;command=$cmd;tlog=$relative}
-        }
-    }
-    $records | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $Destination 'commands.json')
-    if($c -lt 1 -or $cpp -lt 1){throw "Missing actual C or C++ compile command evidence: C=$c CXX=$cpp"}
-    return @{c=$c;cxx=$cpp;tlogs=$files.Count}
-}
 try {
     if($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_ARCH -ne 'ARM64'){throw 'Only genuine GitHub-hosted ARM64 runners are permitted.'}
     $inventory=@(Get-InstalledCompilerInventory)
@@ -74,6 +52,7 @@ try {
     if($n -lt 1){$n=[int]$env:CMAKE_BUILD_PARALLEL_LEVEL}
     $native=@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true',"/p:ForceImportBeforeCppTargets=$hook")
     $row.shared_native_arguments=$native
+    Test-CompileProofScope (Join-Path $root 'collector-regression') $evidence
     $fixture=Join-Path $root 'fixture'
     New-Item -ItemType Directory $fixture | Out-Null
     @'

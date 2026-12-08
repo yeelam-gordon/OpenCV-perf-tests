@@ -26,7 +26,6 @@ jobs:
           if-no-files-found: error
   world-baseline:
     name: Separate world baseline1 gate
-    needs: baseline
     runs-on: windows-11-arm
     timeout-minutes: 75
     steps:

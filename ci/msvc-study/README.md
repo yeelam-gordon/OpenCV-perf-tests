@@ -31,4 +31,18 @@ Compiler tlogs, binary logs, executed property records, inventories, smoke XML,
 source cleanliness, exact commands, resources, and environment are retained.
 Failed or native-noop observations are never scored. Separate VMs introduce
 between-machine noise; two observations cannot establish statistical significance.
+The proof collector deliberately excludes compiler-ID, CMakeScratch/TryCompile
+and non-Release tlogs. Remote regression fixtures require real C and C++ options,
+exclude unflagged scratch/Debug records, and reject a missing real C++ option.
+This fixes the demonstrated preflight-only proof-scope defect; failed attempts
+are retained and never scored.
+
+The separate HOBL4.10 world submatrix uses source
+`71d3237a093b60a27601c20e9ee6c3e52154e8b1` and all23 unchanged definitions in
+`world-plan.json`, two observations per baseline/PCH case. Its own baseline
+gates the other three world observations independently from the modular gate.
+The PCH-only hook, install,8-binary/original1015-object-path parity plus one
+PCH object, valid PCH create/use and five native numeric/image checks are required.
+No world timings are pooled with modular results.
+
 No local native command is run by publication or monitoring.

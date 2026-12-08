@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - shell: pwsh
+      - shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: .\ci\msvc-study\Read-CpuEvidence.ps1

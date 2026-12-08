@@ -30,7 +30,7 @@ foreach($request in $requests){
         $artifact=@($artifacts | Where-Object name -EQ $name)
         if($artifact.Count -ne 1){throw "Missing unique artifact $name"}
         $zip=Join-Path $root "$name.zip";$directory=Join-Path $root $name
-        Invoke-WebRequest $artifact[0].archive_download_url -Headers $headers -OutFile $zip
+        Invoke-WebRequest $artifact[0].archive_download_url -Headers $headers -OutFile $zip -UseBasicParsing
         Expand-Archive $zip -DestinationPath $directory -Force
         $observation=Get-Content (Join-Path $directory 'observation.json') -Raw | ConvertFrom-Json
         if(-not $observation.accepted){throw 'CPU calibration/analysis cannot use a rejected observation'}

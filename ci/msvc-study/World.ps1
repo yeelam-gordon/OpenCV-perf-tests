@@ -54,13 +54,26 @@ try{
     if(Select-String -Path (Join-Path $evidence 'build.stdout.txt'),(Join-Path $evidence 'build.stderr.txt') -Pattern 'D9002|C465[123]|ignoring unknown option' -Quiet){throw 'Ignored option or invalid PCH warning rejects observation'}
     $inventory=@(Get-ChildItem $out -Recurse -File | Where-Object Extension -In @('.obj','.pch','.exe','.dll','.lib'))
     $inventory | Select-Object @{n='path';e={$_.FullName.Substring($out.Length+1)}},Length | Export-Csv (Join-Path $evidence 'output-inventory.csv') -NoTypeInformation
-    $row.object_count=@($inventory | Where-Object Extension -EQ '.obj').Count
-    $row.binary_count=@($inventory | Where-Object Extension -In @('.exe','.dll')).Count
-    $row.pch_count=@($inventory | Where-Object Extension -EQ '.pch').Count
-    $row.pch_object_count=@($inventory | Where-Object Name -EQ 'cmake_pch.cxx.obj').Count
+    $scratch='(?i)\\(?:CompilerId[^\\]*|CMakeScratch|TryCompile[^\\]*)\\'
+    $projectInventory=@($inventory | Where-Object FullName -NotMatch $scratch)
+    $row.configure_scratch_objects=@($inventory | Where-Object {$_.Extension -eq '.obj' -and $_.FullName -match $scratch}).Count
+    $row.object_count=@($projectInventory | Where-Object Extension -EQ '.obj').Count
+    $binaries=@(Get-ChildItem (Join-Path $out 'bin\Release') -File | Where-Object Extension -In @('.exe','.dll'))
+    $row.binary_count=$binaries.Count
+    $row.pch_count=@($projectInventory | Where-Object Extension -EQ '.pch').Count
+    $row.pch_object_count=@($projectInventory | Where-Object Name -EQ 'cmake_pch.cxx.obj').Count
     $expected=if($Case -eq 'pch'){1016}else{1015}
     if($row.object_count -ne $expected -or $row.binary_count -ne 8){throw "Workload inventory differs from required 1015(+1 PCH) objects /8 binaries: $($row.object_count) / $($row.binary_count)"}
     if(($Case -eq 'pch' -and ($row.pch_object_count -ne 1 -or $row.pch_count -ne 1)) -or ($Case -eq 'world' -and $row.pch_object_count -ne 0)){throw 'Unexpected PCH construction inventory'}
+    $originalObjects=@(Get-Content (Join-Path $PSScriptRoot 'fixtures\world-original-objects.json') -Raw | ConvertFrom-Json)
+    $actualObjects=@($projectInventory | Where-Object {$_.Extension -eq '.obj' -and $_.Name -ne 'cmake_pch.cxx.obj'} | ForEach-Object {$_.FullName.Substring($out.Length+1)})
+    $objectDifference=@(Compare-Object $originalObjects $actualObjects)
+    $objectDifference | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $evidence 'original-object-difference.json')
+    if($objectDifference.Count){throw 'Original1015 world workload object paths differ'}
+    $expectedBinaries=@('opencv_annotation.exe','opencv_interactive-calibration.exe','opencv_model_diagnostics.exe','opencv_version_win32.exe','opencv_version.exe','opencv_videoio_ffmpeg4100_64.dll','opencv_visualisation.exe','opencv_world4100.dll')
+    if(@(Compare-Object $expectedBinaries @($binaries.Name)).Count){throw 'Original eight world binary names differ'}
+    $row.original_1015_object_paths_identical=$true
+    $row.original_eight_binary_names_identical=$true
     $tlogs=@(Get-ChildItem $out -Recurse -Filter 'CL.command*.tlog')
     foreach($f in $tlogs){
         $target=Join-Path (Join-Path $evidence 'compile-commands') $f.FullName.Substring($out.Length+1)

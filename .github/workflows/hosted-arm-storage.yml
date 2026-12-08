@@ -1,13 +1,20 @@
 name: Bounded MSVC incremental study 20261208
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Resume only the independent workload whose harness proof needed repair
+        type: choice
+        options: [all, modular, world]
+        default: all
 permissions:
   contents: read
 concurrency:
-  group: msvc-incremental-${{ github.ref }}
+  group: msvc-incremental-${{ github.ref }}-${{ inputs.scope || 'all' }}
   cancel-in-progress: false
 jobs:
   baseline:
+    if: inputs.scope != 'world'
     name: Baseline A1 fail-fast gate
     runs-on: windows-11-arm
     timeout-minutes: 75
@@ -25,6 +32,7 @@ jobs:
           path: msvc-evidence
           if-no-files-found: error
   world-baseline:
+    if: inputs.scope != 'modular'
     name: Separate world baseline1 gate
     runs-on: windows-11-arm
     timeout-minutes: 75

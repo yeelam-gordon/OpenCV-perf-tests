@@ -1,0 +1,7 @@
+{
+  "reason": "Explicit authorization: remove observed cross-VM CPU-family confound using two same-VM ABBA jobs; all prior14 exploratory",
+  "published_at_utc": "2026-12-08T13:13:24.4260956Z",
+  "dispatches": 1,
+  "commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+  "scope": "paired"
+}

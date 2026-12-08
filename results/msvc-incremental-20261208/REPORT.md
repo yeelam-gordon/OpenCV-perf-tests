@@ -1,3 +1,5 @@
+> **Exploratory original matrix.** The14 observations below remain valid native evidence but are not the final performance recommendation. See the [subsequent within-VM ABBA confirmation](https://github.com/yeelam-gordon/OpenCV-perf-tests/blob/experiment/msvc-incremental-20261208/results/msvc-paired-20261208/REPORT.md); no cross-family pooling is used there.
+
 # Executed hosted MSVC optimization study — 2026-12-08
 
 ## Outcome and direct answer

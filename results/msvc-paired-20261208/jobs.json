@@ -1,0 +1,157 @@
+{
+  "total_count": 2,
+  "jobs": [
+    {
+      "id": 147482338006,
+      "run_id": 48067806212,
+      "workflow_name": "Bounded within-VM MSVC paired validation 20261208",
+      "head_branch": "experiment/msvc-incremental-20261208",
+      "run_url": "https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOVoxHrc8AAAAiVqHi1g",
+      "head_sha": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "url": "https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests/actions/jobs/147482338006",
+      "html_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/job/147482338006",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-08T13:13:27Z",
+      "started_at": "2026-12-08T13:13:30Z",
+      "completed_at": "2026-12-08T14:01:58Z",
+      "name": "Same VM ABBA world",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-08T13:13:31Z",
+          "completed_at": "2026-12-08T13:13:32Z"
+        },
+        {
+          "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-08T13:13:32Z",
+          "completed_at": "2026-12-08T13:13:47Z"
+        },
+        {
+          "name": "Four fresh builds control candidate candidate control, baseline fail-fast",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-08T13:13:47Z",
+          "completed_at": "2026-12-08T14:01:50Z"
+        },
+        {
+          "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-08T14:01:50Z",
+          "completed_at": "2026-12-08T14:01:52Z"
+        },
+        {
+          "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-08T14:01:53Z",
+          "completed_at": "2026-12-08T14:01:57Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-08T14:01:57Z",
+          "completed_at": "2026-12-08T14:01:57Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests/check-runs/147482338006",
+      "labels": [
+        "windows-11-arm"
+      ],
+      "runner_id": 1000011982,
+      "runner_name": "GitHub Actions 1000011982",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 147482338335,
+      "run_id": 48067806212,
+      "workflow_name": "Bounded within-VM MSVC paired validation 20261208",
+      "head_branch": "experiment/msvc-incremental-20261208",
+      "run_url": "https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOVoxHrc8AAAAiVqHkHw",
+      "head_sha": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "url": "https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests/actions/jobs/147482338335",
+      "html_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/job/147482338335",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-08T13:13:27Z",
+      "started_at": "2026-12-08T13:13:30Z",
+      "completed_at": "2026-12-08T14:43:22Z",
+      "name": "Same VM ABBA modular",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-08T13:13:31Z",
+          "completed_at": "2026-12-08T13:13:32Z"
+        },
+        {
+          "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-08T13:13:32Z",
+          "completed_at": "2026-12-08T13:13:46Z"
+        },
+        {
+          "name": "Four fresh builds control candidate candidate control, baseline fail-fast",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-08T13:13:46Z",
+          "completed_at": "2026-12-08T14:43:04Z"
+        },
+        {
+          "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-08T14:43:04Z",
+          "completed_at": "2026-12-08T14:43:15Z"
+        },
+        {
+          "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-08T14:43:15Z",
+          "completed_at": "2026-12-08T14:43:19Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-08T14:43:19Z",
+          "completed_at": "2026-12-08T14:43:19Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yeelam-gordon/OpenCV-perf-tests/check-runs/147482338335",
+      "labels": [
+        "windows-11-arm"
+      ],
+      "runner_id": 1000011983,
+      "runner_name": "GitHub Actions 1000011983",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

@@ -1,0 +1,298 @@
+{
+  "status": "completed",
+  "analysis_role": "Within-VM confirmation; final recommendations based only on these8 observations",
+  "original14_role": "Exploratory; immutable native evidence retained; never pooled into paired medians",
+  "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+  "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+  "tables": [
+    {
+      "workload": "modular",
+      "runner_name": "GitHub Actions 1000011983",
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "image": "20261127.230.1",
+      "process_cpu_count": 4,
+      "control_seconds": [
+        1086.6748674,
+        1118.4883603
+      ],
+      "candidate_seconds": [
+        1089.8748281,
+        1101.5303507
+      ],
+      "control_n": 2,
+      "candidate_n": 2,
+      "control_median_seconds": 1102.58161385,
+      "candidate_median_seconds": 1095.7025894,
+      "reduction_percent": 0.6239016108730173,
+      "control_end_minus_start_seconds": 31.81349290000003,
+      "candidate_second_minus_first_seconds": 11.65552260000004,
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16178109022",
+      "cache_policy": "Only pinned source, download cache and OS/file caches may persist. Distinct initially absent output/temp/install roots; no object/PCH/compiler cache restored or reused. Separate PowerShell process per observation. All build outputs retained, never copied into another build."
+    },
+    {
+      "workload": "world",
+      "runner_name": "GitHub Actions 1000011982",
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "image": "20261127.230.1",
+      "process_cpu_count": 4,
+      "control_seconds": [
+        590.7786554,
+        602.5723454
+      ],
+      "candidate_seconds": [
+        403.0654394,
+        409.0948957
+      ],
+      "control_n": 2,
+      "candidate_n": 2,
+      "control_median_seconds": 596.6755004,
+      "candidate_median_seconds": 406.08016755,
+      "reduction_percent": 31.94287895551745,
+      "control_end_minus_start_seconds": 11.79368999999997,
+      "candidate_second_minus_first_seconds": 6.0294562999999926,
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16175002765",
+      "cache_policy": "Only pinned source, download cache and OS/file caches may persist. Distinct initially absent output/temp/install roots; no object/PCH/compiler cache restored or reused. Separate PowerShell process per observation. All build outputs retained, never copied into another build."
+    }
+  ],
+  "observations": [
+    {
+      "workload": "modular",
+      "sequence_index": 1,
+      "slot": "01-A",
+      "case": "A",
+      "observation": 1,
+      "native_seconds": 1086.6748674,
+      "configure_seconds": 240.232548,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011983",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16178109022",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "db0380a7a0f76c4bd44fd1a21ebca5c1b072b402",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\msvc-work-01-A\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/p:ForceImportBeforeCppTargets=D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\ci\\msvc-study\\ProjectTemp.targets\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\modular\\01-A\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "modular",
+      "sequence_index": 2,
+      "slot": "02-B",
+      "case": "B",
+      "observation": 1,
+      "native_seconds": 1089.8748281,
+      "configure_seconds": 221.4244506,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011983",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16178109022",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "db0380a7a0f76c4bd44fd1a21ebca5c1b072b402",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\msvc-work-02-B\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/p:ForceImportBeforeCppTargets=D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\ci\\msvc-study\\ProjectTemp.targets\" \"/p:UseMSBuildResourceManager=true\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\modular\\02-B\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "modular",
+      "sequence_index": 3,
+      "slot": "03-B",
+      "case": "B",
+      "observation": 2,
+      "native_seconds": 1101.5303507,
+      "configure_seconds": 221.3152088,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011983",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16178109022",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "db0380a7a0f76c4bd44fd1a21ebca5c1b072b402",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\msvc-work-03-B\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/p:ForceImportBeforeCppTargets=D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\ci\\msvc-study\\ProjectTemp.targets\" \"/p:UseMSBuildResourceManager=true\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\modular\\03-B\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "modular",
+      "sequence_index": 4,
+      "slot": "04-A",
+      "case": "A",
+      "observation": 2,
+      "native_seconds": 1118.4883603,
+      "configure_seconds": 226.6376734,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011983",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16178109022",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "db0380a7a0f76c4bd44fd1a21ebca5c1b072b402",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\msvc-work-04-A\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/p:ForceImportBeforeCppTargets=D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\ci\\msvc-study\\ProjectTemp.targets\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\modular\\04-A\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "world",
+      "sequence_index": 1,
+      "slot": "01-world",
+      "case": "world",
+      "observation": 1,
+      "native_seconds": 590.7786554,
+      "configure_seconds": 208.1939988,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011982",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16175002765",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "71d3237a093b60a27601c20e9ee6c3e52154e8b1",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\world-work-01-world\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\world\\01-world\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "world",
+      "sequence_index": 2,
+      "slot": "02-pch",
+      "case": "pch",
+      "observation": 1,
+      "native_seconds": 403.0654394,
+      "configure_seconds": 185.0398044,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011982",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16175002765",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "71d3237a093b60a27601c20e9ee6c3e52154e8b1",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\world-work-02-pch\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\world\\02-pch\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "world",
+      "sequence_index": 3,
+      "slot": "03-pch",
+      "case": "pch",
+      "observation": 2,
+      "native_seconds": 409.0948957,
+      "configure_seconds": 193.6311298,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011982",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16175002765",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "71d3237a093b60a27601c20e9ee6c3e52154e8b1",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\world-work-03-pch\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\world\\03-pch\\native.binlog\"",
+      "accepted": true
+    },
+    {
+      "workload": "world",
+      "sequence_index": 4,
+      "slot": "04-world",
+      "case": "world",
+      "observation": 2,
+      "native_seconds": 602.5723454,
+      "configure_seconds": 189.7012946,
+      "cpu": [
+        {
+          "Name": "Cobalt 100",
+          "NumberOfLogicalProcessors": 4
+        }
+      ],
+      "runner_name": "GitHub Actions 1000011982",
+      "process_cpu_count": 4,
+      "image": "20261127.230.1",
+      "run_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212",
+      "artifact_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/actions/runs/48067806212/artifacts/16175002765",
+      "workflow_commit": "333eec164faeb55eaf4ba05795aec98f84413dd7",
+      "source_commit": "71d3237a093b60a27601c20e9ee6c3e52154e8b1",
+      "compiler_version": "19.44.35230.0",
+      "exact_build_command": "\"C:\\Program Files\\CMake\\bin\\cmake.exe\" \"--build\" \"D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\world-work-04-world\\build\" \"--config\" \"Release\" \"--parallel\" \"4\" \"--\" \"/p:MultiProcCL=true\" \"/p:MultiProcMaxCount=4\" \"/p:EnforceProcessCountAcrossBuilds=true\" \"/p:EnableClServerMode=true\" \"/bl:D:\\a\\OpenCV-perf-tests\\OpenCV-perf-tests\\paired-evidence\\world\\04-world\\native.binlog\"",
+      "accepted": true
+    }
+  ],
+  "validation": {
+    "status": "passed",
+    "accepted_observations": 8,
+    "executed_hosted_jobs": 2,
+    "sequence": "control,candidate,candidate,control per VM",
+    "same_vm_cpu_toolchain_n_within_each_pair": true,
+    "fresh_outputs_no_object_or_pch_cache": true,
+    "native_timer_excludes_owned_cleanup_and_prepare_verify": true,
+    "no_between_observation_build_servers": true,
+    "owned_command_cleanup_records": 62,
+    "actual_project_property_records": 1372,
+    "actual_modular_c_cxx_commands": 8636,
+    "actual_completed_smoke_tests": 100,
+    "world_native_numeric_image_checks": 20,
+    "original_exploratory_smoke_tests": 250,
+    "original_exploratory_world_native_checks": 20,
+    "cross_machine_timings_pooled": false,
+    "verified_at_utc": "2026-12-08T14:47:04.2412692Z"
+  },
+  "confidence": "High execution evidence; one VM and n2 per condition/workload limit statistical strength and generalization",
+  "overall_confidence": "medium",
+  "execution_evidence_confidence": "high",
+  "statistical_strength": "low",
+  "recommendations": {
+    "world_pch": "The tested external world PCH recipe is supported as a scoped optimization candidate:31.94% lower median, with both candidates faster than both controls on this VM. Not a claim for already-PCH-enabled modular builds or broad no-regression.",
+    "resource_manager": "Keep exact Dinah profile; the0.62% median reduction is smaller than observed within-VM control spread and does not demonstrate a useful incremental benefit."
+  }
+}

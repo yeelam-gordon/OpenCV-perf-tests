@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "accepted_observations": 8,
+  "executed_hosted_jobs": 2,
+  "sequence": "control,candidate,candidate,control per VM",
+  "same_vm_cpu_toolchain_n_within_each_pair": true,
+  "fresh_outputs_no_object_or_pch_cache": true,
+  "native_timer_excludes_owned_cleanup_and_prepare_verify": true,
+  "no_between_observation_build_servers": true,
+  "owned_command_cleanup_records": 62,
+  "actual_project_property_records": 1372,
+  "actual_modular_c_cxx_commands": 8636,
+  "actual_completed_smoke_tests": 100,
+  "world_native_numeric_image_checks": 20,
+  "original_exploratory_smoke_tests": 250,
+  "original_exploratory_world_native_checks": 20,
+  "cross_machine_timings_pooled": false,
+  "verified_at_utc": "2026-12-08T14:47:04.2412692Z"
+}

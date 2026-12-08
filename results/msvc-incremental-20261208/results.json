@@ -743,5 +743,8 @@
   "production_defaults_changed": false,
   "original_backend_observations_rejected": 4,
   "report_path": "Q:\\opencv-build-study\\ci-msvc-20261208\\REPORT.md",
-  "public_report_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/blob/experiment/msvc-incremental-20261208/results/msvc-incremental-20261208/REPORT.md"
+  "public_report_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/blob/experiment/msvc-incremental-20261208/results/msvc-incremental-20261208/REPORT.md",
+  "analysis_role": "exploratory_original_independent_VM_matrix",
+  "paired_report_url": "https://github.com/yeelam-gordon/OpenCV-perf-tests/blob/experiment/msvc-incremental-20261208/results/msvc-paired-20261208/REPORT.md",
+  "mixed_family_medians_not_used_for_final_recommendations": true
 }

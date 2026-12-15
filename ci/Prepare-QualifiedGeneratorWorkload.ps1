@@ -1,13 +1,13 @@
 #Requires -Version 7.0
 param(
     [switch]$DlsSource, [switch]$MSBuildOnly, [switch]$CombinedPch,
-    [ValidateSet('six', 'ten')][string]$PchHeaderSet = 'six'
+    [ValidateSet('six', 'ten', 'ten-and-core')][string]$PchHeaderSet = 'six'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($DlsSource -and $MSBuildOnly) { throw ' ERROR - Source variants are not part of the MSBuild-only experiment.' }
 if ($CombinedPch -and (-not $MSBuildOnly -or $DlsSource)) { throw ' ERROR - Combined PCH requires the MSBuild-only setup.' }
-if (-not $CombinedPch -and $PchHeaderSet -ne 'six') { throw ' ERROR - Ten headers require the combined PCH profile.' }
+if (-not $CombinedPch -and $PchHeaderSet -ne 'six') { throw ' ERROR - Non-default headers require the combined PCH profile.' }
 $repo = Split-Path $PSScriptRoot
 . (Join-Path $repo 'scripts\common.ps1')
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:HOSTING -ne 'github-hosted' -or

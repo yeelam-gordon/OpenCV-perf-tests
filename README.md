@@ -41,6 +41,17 @@ sequence and all 23 CMake definitions. `scenario_runtime` and `build_time` are t
 build-only wall time in seconds; configuration, cleaning and installation are excluded.
 The source revision and HOBL reference are pinned in [`benchmark.json`](benchmark.json).
 
+The combined native Visual Studio 18 WORLD experiment also accepts the explicit
+`-PchHeaderSet ten-and-core` profile. It keeps the ten standard headers and adds
+public `opencv2/core.hpp`, privately for WORLD C++ sources. The existing `six`
+and `ten` profiles and all defaults are unchanged. This is not a switch for
+modular OpenCV builds or another compiler: the hook is Windows-only and guarded
+to native MSVC/Visual Studio 18 2026. It does not enable PCH on macOS, and no
+macOS performance benefit has been measured. Native recipe evidence requires the
+exact selected wrapper and keeps the original producer/consumer/source guards.
+Hosted original-versus-combined runs measure the total combined configuration,
+not the isolated incremental benefit of adding core.hpp.
+
 The **latest five-configuration rerun** measured medians of **215.12 s** for
 original MSBuild, **195.29 s** for compiler-only MultiToolTask, **187.67 s** for
 shared-parallel MSBuild, **173.00 s** for MSVC/Ninja and **99.37 s** for LLVM/Ninja.

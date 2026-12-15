@@ -7,7 +7,7 @@ param(
     [string]$InitialCache = '',
     [string]$CMake = '',
     [string]$BuildDirectory = '',
-    [ValidateSet('', 'six', 'ten')][string]$PchHeaderSet = ''
+    [ValidateSet('', 'six', 'ten', 'ten-and-core')][string]$PchHeaderSet = ''
 )
 . "$PSScriptRoot\common.ps1"
 if ($PchHeaderSet -and ($Generator -ne 'MSBuild' -or $Toolchain -ne 'MSVC2026' -or

@@ -78,8 +78,8 @@ def query(msbuild, project, settings, extra=()):
 
 
 def plan(source, build, path, candidate_build=None, pch_header_set="six"):
-    if pch_header_set not in ("six", "ten") or (not candidate_build and pch_header_set != "six"):
-        raise ValueError("Fixed six/ten header set requires combined PCH for ten")
+    if pch_header_set not in ("six", "ten", "ten-and-core") or (not candidate_build and pch_header_set != "six"):
+        raise ValueError("Fixed six/ten/ten-and-core profiles require combined PCH beyond six")
     source_guard(source)
     temp = Path(os.environ["TEMP"])
     temp_guard(temp, Path(os.environ["RUNNER_TEMP"]))
@@ -361,7 +361,7 @@ def compare(results, generator):
                 wrapper = run / "pch-wrapper.txt"
                 if source_evidence.sha(wrapper) != receipt["sha256"]:
                     raise ValueError("Retained frozen PCH wrapper differs")
-                helper.standard_header(wrapper, header_set)
+                helper.validate_pch_wrapper(wrapper, header_set)
         record = source_evidence.load(run / "source-workload.json")
         if (record["source_commit"], record["source_tree"], record["source_blob"]) != (BASE, TREE, BLOB):
             raise ValueError("BASE source drift")
@@ -399,7 +399,7 @@ def main():
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--generator", choices=("MSBuild", "Make"), default="MSBuild")
     parser.add_argument("--configuration", choices=("original", "server", "combined"), default="original")
-    parser.add_argument("--pch-header-set", choices=("six", "ten"), default="six")
+    parser.add_argument("--pch-header-set", choices=("six", "ten", "ten-and-core"), default="six")
     args = parser.parse_args()
     if args.action == "plan":
         plan(args.source, args.build, args.plan, args.candidate_build, args.pch_header_set)

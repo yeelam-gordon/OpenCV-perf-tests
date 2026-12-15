@@ -1,4 +1,4 @@
-"""World-only native VS PCH specialization; no source or SDK mutation."""
+"""Private WORLD native VS PCH profiles; no source or SDK mutation."""
 
 import hashlib
 from pathlib import Path
@@ -6,7 +6,9 @@ import re
 import xml.etree.ElementTree as ET
 
 HEADERS = ("vector", "algorithm", "string", "memory", "utility", "limits")
-HEADER_SETS = {"six": HEADERS, "ten": HEADERS + ("mutex", "ostream", "cmath", "functional")}
+TEN_HEADERS = HEADERS + ("mutex", "ostream", "cmath", "functional")
+HEADER_SETS = {"six": HEADERS, "ten": TEN_HEADERS,
+               "ten-and-core": TEN_HEADERS + ("opencv2/core.hpp",)}
 PCH_FIELDS = ("PrecompiledHeader", "PrecompiledHeaderFile", "PrecompiledHeaderOutputFile",
               "ForcedIncludeFiles", "MultiProcessorCompilation", "EnableClServerMode")
 WORLD_TLOG = "modules/world/opencv_world.dir/release/opencv_world.tlog/cl.command.1.tlog"
@@ -23,14 +25,15 @@ def path(value, project):
 
 def headers(header_set):
     if not isinstance(header_set, str) or header_set not in HEADER_SETS:
-        raise ValueError("PCH header set must be six or ten")
+        raise ValueError("PCH header set must be six or ten or ten-and-core")
     return HEADER_SETS[header_set]
 
 
-def standard_header(file, header_set="six"):
+def validate_pch_wrapper(file, header_set="six"):
     includes = re.findall(r"^\s*#\s*include\s+(.+?)\s*$", file.read_text(), re.M)
     if includes != ["<" + name + ">" for name in headers(header_set)]:
-        raise ValueError(f"PCH wrapper must contain exactly {header_set} standard headers")
+        kind = "headers" if header_set == "ten-and-core" else "standard headers"
+        raise ValueError(f"PCH wrapper must contain exactly {header_set} {kind}")
 
 
 def wrapper_input(profile):
@@ -40,7 +43,7 @@ def wrapper_input(profile):
     wrapper = Path(profile["wrapper"])
     if hashlib.sha256(wrapper.read_bytes()).hexdigest() != profile["wrapper_sha256"]:
         raise ValueError("Frozen PCH wrapper input changed")
-    standard_header(wrapper, header_set)
+    validate_pch_wrapper(wrapper, header_set)
     return wrapper
 
 
@@ -134,7 +137,7 @@ def partition(units, source, build, world_base, expected_consumers=513, header_s
         raise ValueError("Producer CPP context differs from original native WORLD base")
     if Path(first["output"]) != artifacts[1]:
         raise ValueError("Unexpected native producer object binding")
-    standard_header(wrapper, header_set)
+    validate_pch_wrapper(wrapper, header_set)
     return [unit for unit in units if unit not in created], {
         "producer": first, "artifacts": [str(file) for file in artifacts],
         "wrapper": str(wrapper), "wrapper_sha256": hashlib.sha256(wrapper.read_bytes()).hexdigest(),
@@ -201,7 +204,7 @@ def commands(entries, source, build, profile, principal, original):
             (token.replace('"', "").startswith("/FI") and "cmake_pch" in token.lower())
             for token in tokens(entry["command"])):
             raise ValueError("Actual PCH leaked outside world consumers")
-    standard_header(wrapper, profile.get("header_set", "six"))
+    validate_pch_wrapper(wrapper, profile.get("header_set", "six"))
     return [entry for entry in entries if entry not in created]
 
 

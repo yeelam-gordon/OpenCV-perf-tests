@@ -201,13 +201,29 @@ class CombinedGuards(unittest.TestCase):
 
     def test_planner_rejects_unknown_or_standalone_ten_before_native_work(self):
         with patch.object(main, "source_guard") as guard:
-            for header_set in ("unknown", "ten"):
+            for header_set in ("unknown", "ten", "ten-and-core"):
                 with self.subTest(header_set=header_set), self.assertRaisesRegex(ValueError, "six/ten"):
                     main.plan(self.source, self.build, self.run / "plan.json", pch_header_set=header_set)
             guard.assert_not_called()
 
+    def test_public_core_profile_requires_exact_wrapper_and_combined_plan(self):
+        units = self.units("ten-and-core")
+        _, profile = self.partition(units, "ten-and-core")
+        self.assertEqual(profile["headers"], pch.headers("ten") + ("opencv2/core.hpp",))
+        wrapper = pch.wrapper_input(profile)
+        with self.assertRaises(ValueError):
+            self.partition(units, "ten")
+        wrapper.write_text("\n".join("#include <" + name + ">" for name in pch.headers("ten")))
+        with self.assertRaises(ValueError):
+            self.partition(units, "ten-and-core")
+        with patch.object(main, "source_guard", side_effect=RuntimeError("source guard reached")) as guard:
+            with self.assertRaisesRegex(RuntimeError, "source guard reached"):
+                main.plan(self.source, self.build, self.run / "plan.json",
+                          candidate_build=self.root / "candidate", pch_header_set="ten-and-core")
+            guard.assert_called_once()
+
     def test_native_clean_and_profile_contamination(self):
-        for header_set in ("six", "ten"):
+        for header_set in ("six", "ten", "ten-and-core"):
             with self.subTest(header_set=header_set):
                 self.check_native_clean_and_profile_contamination(header_set)
 
@@ -286,7 +302,7 @@ class CombinedGuards(unittest.TestCase):
             main.compiled_flags([entry, duplicate], self.source, self.build)
 
     def test_actual_yc_yu_fi_fp_mp_and_context_must_match(self):
-        for header_set in ("six", "ten"):
+        for header_set in ("six", "ten", "ten-and-core"):
             with self.subTest(header_set=header_set):
                 self.check_actual_yc_yu_fi_fp_mp_and_context(header_set)
 
@@ -325,6 +341,17 @@ class CombinedGuards(unittest.TestCase):
         entries[-1]["command"] += " /DPRODUCER_BASE_DRIFT=1"
         with self.assertRaisesRegex(ValueError, "producer CPP context"):
             pch.commands(entries, self.source, self.build, profile, main.source_evidence.principal, baseline)
+
+    def test_public_core_wrapper_rejects_mutation_even_with_updated_hash(self):
+        _, profile = self.partition(self.units("ten-and-core"), "ten-and-core")
+        wrapper = pch.wrapper_input(profile)
+        expected = pch.headers("ten-and-core")
+        for names in (expected[:-1], tuple(reversed(expected)), expected + ("windows.h",)):
+            with self.subTest(headers=names):
+                wrapper.write_text("\n".join("#include <" + name + ">" for name in names))
+                profile["wrapper_sha256"] = main.source_evidence.sha(wrapper)
+                with self.assertRaisesRegex(ValueError, "exactly ten-and-core"):
+                    pch.wrapper_input(profile)
 
     def test_outputs_in_clock_but_old_wrapper_is_valid_frozen_input(self):
         _, profile = self.partition(self.units())
@@ -431,6 +458,11 @@ class CombinedGuards(unittest.TestCase):
 class NativeOwnership(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows native VS configuration/clean fixture")
     def test_private_PCH_scope_and_native_clean_without_compilation(self):
+        for header_set in ("six", "ten", "ten-and-core"):
+            with self.subTest(header_set=header_set):
+                self.check_private_PCH_scope_and_native_clean_without_compilation(header_set)
+
+    def check_private_PCH_scope_and_native_clean_without_compilation(self, header_set):
         names = ("STUDY_TEST_CMAKE", "STUDY_TEST_MSBUILD", "STUDY_TEST_COMPILER", "STUDY_TEST_VS")
         if not all(os.environ.get(name) for name in names):
             self.skipTest("Explicit native fixture tools unavailable; no install performed")
@@ -442,7 +474,8 @@ class NativeOwnership(unittest.TestCase):
         arguments = [cmake, "-S", str(ROOT / "tests/msbuild_pch"), "-B", str(build),
                      "-G", "Visual Studio 18 2026", "-A", "ARM64", "-T", "host=ARM64",
                      "-DCMAKE_GENERATOR_INSTANCE=" + vs,
-                     "-DCMAKE_PROJECT_INCLUDE=" + str(ROOT / "ci/msbuild-stdlib-pch.cmake")]
+                     "-DCMAKE_PROJECT_INCLUDE=" + str(ROOT / "ci/msbuild-stdlib-pch.cmake"),
+                     "-DOPENCV_MSBUILD_PCH_HEADER_SET=" + header_set]
         for language in ("C", "CXX"):
             arguments += [f"-DCMAKE_{language}_COMPILER:FILEPATH={compiler}",
                           f"-DCMAKE_{language}_COMPILER_ID=MSVC", f"-DCMAKE_{language}_COMPILER_VERSION=19.51",
@@ -476,7 +509,8 @@ class NativeOwnership(unittest.TestCase):
         original = collect(baseline, [])
         world_base = pch.common_world_base(original, ROOT / "tests/msbuild_pch", baseline)
         self.assertTrue(world_base["identity"].endswith("/unit.cpp"))
-        units, profile = pch.partition(combined, ROOT / "tests/msbuild_pch", build, world_base, expected_consumers=5)
+        units, profile = pch.partition(combined, ROOT / "tests/msbuild_pch", build, world_base,
+                                       expected_consumers=5, header_set=header_set)
         self.assertTrue(all(unit["pch"]["PrecompiledHeader"].lower() in ("", "notusing") for unit in original))
         pch.paired_units(original, units, ROOT / "tests/msbuild_pch", baseline, build)
         alloc = next(unit for unit in units if Path(unit["file"]).name == "alloc.cpp")
@@ -491,7 +525,8 @@ class NativeOwnership(unittest.TestCase):
         changed = copy.deepcopy(combined)
         next(unit for unit in changed if pch.producer(unit["file"]))["context"]["PreprocessorDefinitions"] += ";BASE_DRIFT=1"
         with self.assertRaisesRegex(ValueError, "original native WORLD base"):
-            pch.partition(changed, ROOT / "tests/msbuild_pch", build, world_base, expected_consumers=5)
+            pch.partition(changed, ROOT / "tests/msbuild_pch", build, world_base,
+                          expected_consumers=5, header_set=header_set)
         artifacts = [Path(name) for name in profile["artifacts"]]
         wrapper = pch.wrapper_input(profile)
         frozen_wrapper = wrapper.read_bytes()

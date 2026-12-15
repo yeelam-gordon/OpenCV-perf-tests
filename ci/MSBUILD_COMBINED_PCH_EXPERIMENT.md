@@ -70,8 +70,10 @@ required. Combined adds **exactly one** generated CXX producer and exactly
 **513 main-world CXX consumers**. The header list is exactly `vector`,
 `algorithm`, `string`, `memory`, `utility`, `limits` by default (`six`).
 The explicit opt-in `ten` appends only `mutex`, `ostream`, `cmath`, `functional`
-in that order. No OpenCV, Windows,
-iostream, module or private header is cached. C/static/dispatched/object
+in that order. The explicit `ten-and-core` profile appends public
+`opencv2/core.hpp` after those same ten standard headers. Only `six` and `ten`
+exclude OpenCV headers; none of these lists explicitly adds Windows, iostream
+or private headers. C/static/dispatched/object
 targets must not consume this PCH. DNN's source-level macro undef behavior
 is untouched.
 
@@ -134,7 +136,7 @@ binary proof. Mac's unchanged 908-language-unit Make boundary, ObjC++/assembly
 and stable-only freeze remain intact; do not normalize it to Windows counts
 or remove Windows OpenEXR work.
 
-## Fixed six/ten selection and future validation
+## Fixed WORLD PCH selection and future validation
 
 Workflow input `pch_header_set` defaults to `six`; `ten` selects the same
 original/combined two-profile pair, not a third profile. The ten-header CI
@@ -142,9 +144,13 @@ candidate qualifies **total original → combined10**, not an isolated
 combined6 → combined10 increment. `run_macos` and the Mac Make payload remain
 unchanged. Windows still has two excluded warmups plus C/V/V/C, six builds.
 
-`-PchHeaderSet six|ten` is threaded through preparation, the thin combined
+`ten-and-core` is an additional opt-in selection for that same pair. It is
+Windows-only under native MSVC/Visual Studio 18 2026; it does not enable macOS
+PCH. No macOS gain or new hosted qualification is claimed.
+
+`-PchHeaderSet six|ten|ten-and-core` is threaded through preparation, the thin combined
 entrypoint, runner and the owned setup cache. CMake accepts only
-`OPENCV_MSBUILD_PCH_HEADER_SET=six|ten`. Planner, study and native-output receipts
+`OPENCV_MSBUILD_PCH_HEADER_SET=six|ten|ten-and-core`. Planner, study and native-output receipts
 freeze the selection and known ordered includes. Actual generated and retained
 wrappers must match the selected fixed set, even if metadata/hash is changed;
 arbitrary header metadata is never proof.

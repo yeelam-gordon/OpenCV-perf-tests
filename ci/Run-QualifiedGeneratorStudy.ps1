@@ -5,12 +5,12 @@ param(
     [switch]$IncludeOriginal,
     [switch]$ClServerStudy,
     [switch]$CombinedPch,
-    [ValidateSet('six', 'ten')][string]$PchHeaderSet = 'six'
+    [ValidateSet('six', 'ten', 'ten-and-core')][string]$PchHeaderSet = 'six'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($CombinedPch -and -not $ClServerStudy) { throw ' ERROR - Combined PCH requires the owned native MSBuild study.' }
-if (-not $CombinedPch -and $PchHeaderSet -ne 'six') { throw ' ERROR - Ten headers require the combined PCH profile.' }
+if (-not $CombinedPch -and $PchHeaderSet -ne 'six') { throw ' ERROR - Non-default headers require the combined PCH profile.' }
 $root = Split-Path $PSScriptRoot
 $harness = $root
 $source = if ($SourceRoot) { [IO.Path]::GetFullPath($SourceRoot) } else {
@@ -68,7 +68,7 @@ if ($ClServerStudy) {
     $study['limitations'] = 'Different-residency resource profile; not a four-resident/busy/global cap. Two scored observations per case; no historical/local transfer, forecast or adoption.'
 }
 if ($CombinedPch) {
-    $study.scope = "New direct original MSVC/MSBuild versus shared4 + CL-server + private $PchHeaderSet-standard-header world PCH; total combined effect, not six-to-ten increment."
+    $study.scope = "New direct original MSVC/MSBuild versus shared4 + CL-server + private WORLD PCH profile '$PchHeaderSet'; total combined effect, not an isolated header-profile increment."
     $study.order = @('warmup_original', 'warmup_combined', 'original_1', 'combined_1', 'combined_2', 'original_2')
     $study['combined_pch'] = $true
     $study['pch_header_set'] = $PchHeaderSet

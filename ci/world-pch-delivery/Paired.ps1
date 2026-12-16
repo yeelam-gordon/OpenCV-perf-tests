@@ -74,6 +74,13 @@ try{
         $compiler=@(Get-ChildItem (Join-Path $out 'CMakeFiles') -Recurse -Filter CMakeCXXCompiler.cmake)
         if($compiler.Count -ne 1 -or (Get-Content $compiler[0].FullName -Raw) -notmatch 'CMAKE_CXX_COMPILER_VERSION "19\.44\.'){throw 'Configured compiler pin mismatch'}
         Copy-Item $compiler[0].FullName $dest
+        $worldProject=Join-Path $out 'modules\world\opencv_world.vcxproj'
+        Copy-Item $worldProject $dest
+        [xml]$projectXml=Get-Content $worldProject -Raw
+        if($case -eq 'baseline'){
+            $mp=@($projectXml.SelectNodes("//*[local-name()='ItemDefinitionGroup']/*[local-name()='ClCompile']/*[local-name()='MultiProcessorCompilation']") | Where-Object InnerText -EQ 'true')
+            if(-not $mp.Count){throw 'Generated baseline project did not preserve default multiprocess compilation'}
+        }
         $scratch='(?i)\\(?:CompilerId[^\\]*|CMakeScratch|TryCompile[^\\]*)\\'
         $pre=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.gch') -and $_.FullName -notmatch $scratch})
         if($pre.Count){throw 'Preexisting project object/PCH'}
@@ -82,7 +89,7 @@ try{
         $native=if($case -eq 'baseline'){@()}else{@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true')}
         $row.project_parallelism=$jobs
         $row.native_build_properties=@($native)
-        $row.build=Checked cmake (@('--build',$out,'--config','Release','--parallel',"$jobs",'--')+$native+@("/bl:$(Join-Path $dest 'build.binlog')")) 'build' $dest
+        $row.build=Checked cmake (@('--build',$out,'--config','Release','--parallel',"$jobs",'--','/v:normal')+$native+@("/bl:$(Join-Path $dest 'build.binlog')")) 'build' $dest
         if(Select-String -Path (Join-Path $dest 'build.stdout.txt'),(Join-Path $dest 'build.stderr.txt') -Pattern 'D9002|C465[123]|ignoring unknown option' -Quiet){throw 'Ignored option or invalid PCH warning'}
         $files=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.gch','.exe','.dll','.lib','.a') -and $_.FullName -notmatch $scratch})
         $files | Select-Object @{n='path';e={$_.FullName.Substring($out.Length+1)}},Length | Export-Csv (Join-Path $dest 'output-inventory.csv') -NoTypeInformation
@@ -110,7 +117,11 @@ try{
         $text=(@($tlogs | Where-Object FullName -Match 'opencv_world' | ForEach-Object {Get-Content $_.FullName -Raw})) -join "`n"
         if($case -eq 'candidate' -and ($text -notmatch '(?i)/Yc' -or $text -notmatch '(?i)/Yu')){throw 'Missing evaluated PCH create/use commands'}
         if($case -eq 'baseline' -and $text -match '(?i)/Y[cu]'){throw 'Baseline unexpectedly used PCH'}
-        if($case -eq 'baseline' -and $text -notmatch '(?i)(?:^|\s)/MP(?:\s|$)'){throw 'CI baseline default /MP not evidenced'}
+        # MSBuild deliberately omits /MP from incremental command tlogs. Check
+        # the generated project AND actual native command output, not a tlog
+        # assumption. Both timed arms use the same normal verbosity.
+        $buildText=Get-Content (Join-Path $dest 'build.stdout.txt') -Raw
+        if($case -eq 'baseline' -and $buildText -notmatch '(?i)(?:^|\s)/MP(?:\d+)?(?:\s|$)'){throw 'CI baseline actual default /MP command not evidenced'}
         if($case -eq 'candidate'){
             $headers=@(Get-ChildItem (Join-Path $out 'modules\world') -Recurse -Filter cmake_pch.hxx)
             if(-not $headers.Count){throw 'Missing generated PCH wrapper'}

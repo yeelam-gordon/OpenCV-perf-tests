@@ -11,15 +11,19 @@ All external processes use the existing kill-on-close owned-command harness.
 Evidence is written beneath delivery-evidence\regression, including failures.
 Use -DispatchOnly for only the optional x64 generated-command proof; this mode
 does not rerun or import any prior ARM64 correctness results.
+Use -SummaryOnly for the diagnostic-only follow-up: six ARM64 configurations
+and two reconfigurations, without workload builds, tests, install or x64 work.
 #>
 [CmdletBinding()]
 param(
     [string]$PlanPath = (Join-Path $PSScriptRoot 'plan.json'),
-    [switch]$DispatchOnly
+    [switch]$DispatchOnly,
+    [switch]$SummaryOnly
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($DispatchOnly -and $SummaryOnly) { throw 'DispatchOnly and SummaryOnly are mutually exclusive.' }
 if (-not $IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or
     $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or
     $env:RUNNER_ARCH -cne 'ARM64' -or
@@ -79,12 +83,28 @@ if ($DispatchOnly) {
         'No full test suite, performance comparison, ARM64 Ninja workload build or unsupported-compiler/platform matrix.'
     )
 }
+if ($SummaryOnly) {
+    $summary.scope = 'configure-summary-only'
+    $summary.arm64_checks = 'configure-only-pending'
+    $summary.workload = 'Configure-summary follow-up only; no OpenCV workload compilation, accuracy tests, install or consumer execution.'
+    $summary.bounds = '8 ARM64 configures (six fresh plus ON/OFF/ON reconfigure); no x64 configure, workload build, tests or install.'
+    $summary.gaps = @('This result validates the diagnostic-only follow-up, not a new performance measurement or rerun of120 tests.')
+}
 function Save-Summary {
     $summary | ConvertTo-Json -Depth 20 | Set-Content (Join-Path $evidence 'regression.json')
 }
 function Add-Check([string]$Name, $Details) {
     $summary.checks += [ordered]@{name = $Name; status = 'passed'; details = $Details}
     Save-Summary
+}
+function Assert-PchSummary([string]$Name, [bool]$Enabled) {
+    $lines = @(Get-Content (Join-Path $evidence "$Name.stdout.txt") |
+        Where-Object { $_ -match '^\s*--\s+Precompiled headers:\s+(YES|NO)\s*$' })
+    $expected = if ($Enabled) { 'YES' } else { 'NO' }
+    if ($lines.Count -ne 1 -or $lines[0] -notmatch "\b$expected\s*$") {
+        throw "Unexpected PCH configure summary for $Name (expected $expected): $lines"
+    }
+    Add-Check "$Name-summary" @{expected = $expected; actual_line = $lines[0]}
 }
 function Invoke-Checked([string]$Name, [string]$File, [string[]]$Arguments, [int]$Seconds = 600) {
     if (-not $File -or -not [IO.Path]::IsPathFullyQualified($File) -or
@@ -274,8 +294,10 @@ try {
         Assert-Cache $build 'ENABLE_PRECOMPILED_HEADERS' $case.master
         if ($case.name -eq 'default-off') { Assert-Cache $build 'ENABLE_WORLD_PRECOMPILED_HEADERS' 'OFF' }
         Assert-Projects $build $case.pch $case.world 'ARM64' $case.name
+        if ($SummaryOnly -and $case.world) { Assert-PchSummary "$($case.name)-configure" $case.pch }
     }
     $build = Join-Path $root 'enabled'
+    if (-not $SummaryOnly) {
     Invoke-Checked 'expanded-build' $cmake @('--build', $build, '--config', 'Release', '--parallel', '4',
         '--target', 'opencv_world', 'opencv_test_core', 'opencv_test_imgproc', 'opencv_test_imgcodecs',
         '--verbose', '--', '/v:normal', '/p:CL_MPCount=4') 3000
@@ -385,14 +407,17 @@ try {
     $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ine $bin }) -join ';'
     Invoke-Checked 'consumer-run' (Join-Path $consumerBuild 'Release\world_pch_consumer.exe') @() 60
     Add-Check 'installed-consumer' 'Installed OpenCV 5 package: matrix product, PNG roundtrip, Gaussian blur, DFT roundtrip, SVD.'
+    }
     foreach ($toggle in @(@{name = 'reconfigure-off'; value = 'OFF'; pch = $false}, @{name = 'reconfigure-on'; value = 'ON'; pch = $true})) {
         # Intentionally do not pass the master preference again.
         Invoke-Checked "$($toggle.name)-configure" $cmake @('-S', $source, '-B', $build, "-DENABLE_WORLD_PRECOMPILED_HEADERS=$($toggle.value)")
         Assert-Cache $build 'ENABLE_PRECOMPILED_HEADERS' 'ON'
         Assert-Projects $build $toggle.pch $true 'ARM64' $toggle.name
+        if ($SummaryOnly) { Assert-PchSummary "$($toggle.name)-configure" $toggle.pch }
     }
-    $summary.arm64_checks = 'passed'
+    $summary.arm64_checks = if ($SummaryOnly) { 'configure-only-passed' } else { 'passed' }
     }
+    if (-not $SummaryOnly) {
     $crossCompiler = Join-Path (Split-Path (Split-Path $selected.compiler_path)) 'x64\cl.exe'
     $vcvars = Join-Path $selected.visual_studio_instance 'VC\Auxiliary\Build\vcvarsall.bat'
     $ninjaCommand = Get-Command ninja.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -467,6 +492,7 @@ try {
         ) -join ', '
         $summary.gaps += "Optional x64 Ninja dispatch proof skipped; already-installed prerequisites missing: $missing. No installation attempted."
         $summary.checks += @{name = 'x64-dispatch'; status = 'skipped'; reason = "Installed prerequisites unavailable: $missing"}
+    }
     }
     $summary.status = 'passed'
 } catch {

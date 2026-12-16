@@ -60,8 +60,8 @@ $summary = [ordered]@{
     gaps = @(
         'Not a full OpenCV test suite, dependency/platform matrix or performance result.',
         'Only the candidate PCH-on workload is compiled here; baseline and PCH-off builds belong to the separate paired workload.',
-        'x64 dispatch is configure/project proof only, never an emulated or cross-architecture execution.'
-        'Visual Studio generator only; native MSVC Ninja generator and unsupported-compiler gates are not exercised.'
+        'x64 Ninja dispatch is generated-command proof only, never an emulated or cross-architecture workload build/execution.'
+        'Ninja is configure-only on x64; ARM64 Ninja workload builds and unsupported-compiler gates are not exercised.'
     )
 }
 function Save-Summary {
@@ -228,9 +228,7 @@ try {
     if ((Get-Content (Join-Path $evidence 'source-baseline.stdout.txt') -Raw).Trim() -cne 'commit') { throw 'Baseline did not resolve to a commit.' }
     $hook = (Join-Path $PSScriptRoot 'regression-hook.cmake').Replace('\', '/')
     $install = Join-Path $root 'install'
-    $common = @(
-        '-G', 'Visual Studio 18 2026', '-T', $selected.cmake_toolset,
-        "-DCMAKE_GENERATOR_INSTANCE=$($selected.visual_studio_instance)",
+    $defines = @(
         "-DCMAKE_PROJECT_INCLUDE=$hook", "-DCMAKE_INSTALL_PREFIX=$install",
         '-DBUILD_LIST=core,imgproc,imgcodecs,ts', '-DBUILD_SHARED_LIBS=ON',
         '-DOPENCV_BUILD_TEST_MODULES_LIST=core;imgproc;imgcodecs',
@@ -243,6 +241,8 @@ try {
         '-DWITH_PNG=ON', '-DBUILD_PNG=ON', '-DBUILD_ZLIB=ON',
         '-DENABLE_PRECOMPILED_HEADERS=ON', '-DBUILD_opencv_world=ON'
     )
+    $common = @('-G', 'Visual Studio 18 2026', '-T', $selected.cmake_toolset,
+        "-DCMAKE_GENERATOR_INSTANCE=$($selected.visual_studio_instance)") + $defines
     $cases = @(
         @{name = 'default-off'; flags = @(); pch = $false; world = $true; master = 'ON'},
         @{name = 'enabled'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON'); pch = $true; world = $true; master = 'ON'},
@@ -376,16 +376,76 @@ try {
         Assert-Projects $build $toggle.pch $true 'ARM64' $toggle.name
     }
     $crossCompiler = Join-Path (Split-Path (Split-Path $selected.compiler_path)) 'x64\cl.exe'
-    if (Test-Path $crossCompiler) {
+    $vcvars = Join-Path $selected.visual_studio_instance 'VC\Auxiliary\Build\vcvarsall.bat'
+    $ninjaCommand = Get-Command ninja.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $ninja = if ($ninjaCommand) { $ninjaCommand.Source } else {
+        Join-Path $selected.visual_studio_instance 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
+    }
+    if ((Test-Path -LiteralPath $crossCompiler -PathType Leaf) -and
+        (Test-Path -LiteralPath $vcvars -PathType Leaf) -and
+        (Test-Path -LiteralPath $ninja -PathType Leaf)) {
         if ((Get-Item $crossCompiler).VersionInfo.FileVersion -notmatch '^19\.44\.') { throw 'Installed cross compiler has wrong version.' }
         $crossBuild = Join-Path $root 'x64-dispatch'
-        Invoke-Checked 'x64-dispatch-configure' $cmake (@('-S', $source, '-B', $crossBuild, '-A', 'x64') + $common +
-            @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DBUILD_TESTS=OFF', '-DCPU_BASELINE=SSE2', '-DCPU_DISPATCH=AVX2', '-DCPU_DISPATCH_REQUIRE=AVX2'))
+        $crossArguments = @('-S', $source, '-B', $crossBuild, '-G', 'Ninja',
+            "-DCMAKE_MAKE_PROGRAM=$ninja", "-DCMAKE_C_COMPILER=$crossCompiler", "-DCMAKE_CXX_COMPILER=$crossCompiler",
+            '-DCMAKE_SYSTEM_NAME=Windows', '-DCMAKE_SYSTEM_PROCESSOR=AMD64',
+            '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') + $defines +
+            @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DBUILD_TESTS=OFF',
+                '-DCPU_BASELINE=SSE2', '-DCPU_DISPATCH=AVX2', '-DCPU_DISPATCH_REQUIRE=AVX2')
+        $env:WORLD_PCH_REGRESSION_VCVARS = $vcvars
+        $env:WORLD_PCH_REGRESSION_CMAKE_COMMAND =
+            [OpenCvAdvisorExperiment.OwnedCommand]::FormatCommand($cmake, $crossArguments)
+        [ordered]@{vcvars = $vcvars; vcvars_arguments = 'arm64_x64 -vcvars_ver=14.44.35207'
+            ninja = $ninja; cmake_command = $env:WORLD_PCH_REGRESSION_CMAKE_COMMAND} |
+            ConvertTo-Json | Set-Content (Join-Path $evidence 'x64-dispatch-inputs.json')
+        try {
+            # The batch fixture keeps vcvars and configure in the same owned process.
+            Invoke-Checked 'x64-dispatch-configure' $env:ComSpec @('/d', '/c',
+                (Join-Path $PSScriptRoot 'regression-x64-configure.cmd'))
+        } finally {
+            $env:WORLD_PCH_REGRESSION_VCVARS = $null
+            $env:WORLD_PCH_REGRESSION_CMAKE_COMMAND = $null
+        }
         Assert-Compiler $crossBuild 'x64' 'x64-dispatch'
-        Assert-Projects $crossBuild $true $true 'x64' 'x64-dispatch'
+        Assert-Cache $crossBuild 'CMAKE_GENERATOR' 'Ninja'
+        Assert-Cache $crossBuild 'ENABLE_PRECOMPILED_HEADERS' 'ON'
+        $compilationDatabase = Join-Path $crossBuild 'compile_commands.json'
+        $entries = @(Get-Content $compilationDatabase -Raw | ConvertFrom-Json)
+        $worldEntries = @($entries | Where-Object { $_.command -match '(?i)[/\\]opencv_world\.dir[/\\]' })
+        $dispatchEntries = @($worldEntries | Where-Object { $_.file -match '(?i)\.avx2\.cpp$' })
+        if (-not $dispatchEntries.Count) { throw 'Ninja generated no actual world AVX2 dispatch compile entries.' }
+        $noPchPattern = '(?i)(?:^|\s)[/-]Y[cu]|[/-]FI[^\r\n]*cmake_pch'
+        foreach ($entry in $dispatchEntries) {
+            if (-not (Test-Path -LiteralPath $entry.file.Replace('/', '\') -PathType Leaf) -or
+                $entry.command -match $noPchPattern) {
+                throw "AVX2 dispatch source missing or using a PCH: $($entry.file)"
+            }
+        }
+        $baselineEntries = @($worldEntries | Where-Object {
+            $_.file -match '(?i)\.cpp$' -and $_.file -notmatch '(?i)\.avx2\.cpp$' -and
+            $_.command -match '(?i)(?:^|\s)[/-]Yu'
+        })
+        $creationEntries = @($worldEntries | Where-Object { $_.command -match '(?i)(?:^|\s)[/-]Yc' })
+        $cEntries = @($worldEntries | Where-Object { $_.file -match '(?i)regression-language\.c$' })
+        if (-not $baselineEntries.Count -or -not $creationEntries.Count -or $cEntries.Count -ne 1 -or
+            $cEntries[0].command -match $noPchPattern) {
+            throw 'Ninja world command database did not prove baseline PCH creation/use and C isolation.'
+        }
+        Copy-Item $compilationDatabase (Join-Path $evidence 'x64-dispatch-compile_commands.json')
+        Copy-Item (Join-Path $crossBuild 'CMakeCache.txt') (Join-Path $evidence 'x64-dispatch-CMakeCache.txt')
+        @($creationEntries[0], $baselineEntries[0], $cEntries[0]) + $dispatchEntries |
+            ConvertTo-Json -Depth 6 | Set-Content (Join-Path $evidence 'x64-dispatch-command-proof.json')
+        Add-Check 'x64-dispatch' @{generator = 'Ninja'; dispatched_sources = $dispatchEntries.Count
+            baseline_pch_users = $baselineEntries.Count; pch_creators = $creationEntries.Count
+            c_sources_without_pch = $cEntries.Count; workload_built = $false}
     } else {
-        $summary.gaps += 'Already-installed Hostarm64\x64 v143 compiler absent: optional real x64 dispatch project proof skipped; no tool installation attempted.'
-        $summary.checks += @{name = 'x64-dispatch'; status = 'skipped'; reason = 'Installed cross compiler unavailable.'}
+        $missing = @(
+            if (-not (Test-Path -LiteralPath $crossCompiler -PathType Leaf)) { 'Hostarm64\x64 v143 compiler' }
+            if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) { 'vcvarsall.bat' }
+            if (-not (Test-Path -LiteralPath $ninja -PathType Leaf)) { 'Ninja' }
+        ) -join ', '
+        $summary.gaps += "Optional x64 Ninja dispatch proof skipped; already-installed prerequisites missing: $missing. No installation attempted."
+        $summary.checks += @{name = 'x64-dispatch'; status = 'skipped'; reason = "Installed prerequisites unavailable: $missing"}
     }
     $summary.status = 'passed'
 } catch {

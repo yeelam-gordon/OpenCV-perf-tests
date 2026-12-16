@@ -112,7 +112,10 @@ try{
             Where-Object Name -Match '^(?:lib)?opencv_world[0-9]+\.(?:lib|dll\.a)$')
         if($libs.Count -ne 1){throw 'Expected one world import library'}
         $batch=Join-Path $work 'consumer.cmd'
-        $cpp=Join-Path $repo 'ci\msvc-study\VerifyOpenCvBuild.cpp'
+        # This consumer uses OpenCV 5's initializer-list API (the 4.10
+        # Mat_ comma initializer was removed). It already passed the separate
+        # integrated native regression job at this exact product candidate.
+        $cpp=Join-Path $PSScriptRoot 'regression-consumer.cpp'
         $verify=Join-Path $work 'verify.exe'
         $worldDll=@(Get-ChildItem (Join-Path $out 'bin\Release') -File |
             Where-Object Name -Match '^(?:lib)?opencv_world[0-9]+\.dll$')
@@ -120,7 +123,7 @@ try{
         @('@echo off',"call `"$vcvars`" arm64 -vcvars_ver=$($tool.toolset_directory) >nul && cl /nologo /std:c++17 /EHsc /MD /O2 /I`"$out\install\include`" `"$cpp`" /Fo`"$work\verify.obj`" /Fe`"$verify`" /link `"$($libs[0].FullName)`"",'exit /b %errorlevel%') | Set-Content $batch
         $row.consumer_build=Checked $env:ComSpec @('/d','/c',$batch) 'consumer-build' $dest 300
         $row.native_checks=Checked $verify @() 'native-checks' $dest 120
-        if((Get-Content (Join-Path $dest 'native-checks.stdout.txt') -Raw) -notmatch 'PASSED 5 native checks; OpenCV 5\.'){throw 'Native checks did not pass'}
+        if((Get-Content (Join-Path $dest 'native-checks.stdout.txt') -Raw) -notmatch 'PASSED 5 installed-package checks; OpenCV 5\.'){throw 'Native checks did not pass'}
         $exportsBatch=Join-Path $work 'exports.cmd'
         @('@echo off',"call `"$vcvars`" arm64 -vcvars_ver=$($tool.toolset_directory) >nul && dumpbin /nologo /exports `"$($worldDll[0].FullName)`"",'exit /b %errorlevel%') | Set-Content $exportsBatch
         $null=Checked $env:ComSpec @('/d','/c',$exportsBatch) 'exports' $dest 120

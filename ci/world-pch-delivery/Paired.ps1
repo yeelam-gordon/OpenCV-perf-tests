@@ -73,14 +73,17 @@ try{
         if($compiler.Count -ne 1 -or (Get-Content $compiler[0].FullName -Raw) -notmatch 'CMAKE_CXX_COMPILER_VERSION "19\.44\.'){throw 'Configured compiler pin mismatch'}
         Copy-Item $compiler[0].FullName $dest
         $scratch='(?i)\\(?:CompilerId[^\\]*|CMakeScratch|TryCompile[^\\]*)\\'
-        $pre=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch') -and $_.FullName -notmatch $scratch})
+        $pre=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.gch') -and $_.FullName -notmatch $scratch})
         if($pre.Count){throw 'Preexisting project object/PCH'}
         $native=@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true')
         $row.build=Checked cmake (@('--build',$out,'--config','Release','--parallel',"$n",'--')+$native+@("/bl:$(Join-Path $dest 'build.binlog')")) 'build' $dest
         if(Select-String -Path (Join-Path $dest 'build.stdout.txt'),(Join-Path $dest 'build.stderr.txt') -Pattern 'D9002|C465[123]|ignoring unknown option' -Quiet){throw 'Ignored option or invalid PCH warning'}
-        $files=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.exe','.dll','.lib','.a') -and $_.FullName -notmatch $scratch})
+        $files=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.gch','.exe','.dll','.lib','.a') -and $_.FullName -notmatch $scratch})
         $files | Select-Object @{n='path';e={$_.FullName.Substring($out.Length+1)}},Length | Export-Csv (Join-Path $dest 'output-inventory.csv') -NoTypeInformation
-        $pch=@($files | Where-Object Extension -EQ '.pch')
+        # 5.x's GNU ASM initialization also sets CMAKE_PCH_EXTENSION=.gch.
+        # The retained native MSVC /Fp command in run49687259479 proves this
+        # is the actual world PCH path, not a missing or unused artifact.
+        $pch=@($files | Where-Object Extension -In @('.pch','.gch'))
         $pchObjects=@($files | Where-Object {$_.Extension -eq '.obj' -and $_.Name -match '^cmake_pch(?:\.cxx)?\.obj$'})
         $pchObjectPaths=@($pchObjects | ForEach-Object {$_.FullName})
         $objects=@($files | Where-Object {$_.Extension -eq '.obj' -and $_.FullName -notin $pchObjectPaths} | ForEach-Object {$_.FullName.Substring($out.Length+1)} | Sort-Object)
@@ -88,8 +91,9 @@ try{
         if($i -eq 0){$baselineObjects=$objects;$baselineBinaries=$binaries}
         if(@(Compare-Object $baselineObjects $objects).Count -or @(Compare-Object $baselineBinaries $binaries).Count){throw 'Current-source original object paths or binary names changed'}
         $expected=if($case -eq 'candidate'){1}else{0}
-        if($pch.Count -ne $expected -or $pchObjects.Count -ne $expected){throw "Expected exactly $expected PCH and PCH builder objects"}
+        if($pch.Count -ne $expected -or $pchObjects.Count -ne $expected){throw "Expected exactly $expected PCH and PCH builder objects; found $($pch.Count) and $($pchObjects.Count)"}
         $row.original_objects=$objects.Count;$row.binary_names=$binaries;$row.pch_count=$pch.Count
+        $row.pch_paths=@($pch | ForEach-Object {$_.FullName.Substring($out.Length+1)})
         $row.identical_original_object_paths=$true;$row.identical_binary_names=$true
         $tlogs=@(Get-ChildItem $out -Recurse -Filter 'CL.command*.tlog')
         foreach($f in $tlogs){

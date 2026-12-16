@@ -9,10 +9,13 @@ Uses one fresh product clone; never consumes Paired.ps1 outputs. Builds only
 the candidate ARM64 PCH-on expanded workload. Other gates are configure-only.
 All external processes use the existing kill-on-close owned-command harness.
 Evidence is written beneath delivery-evidence\regression, including failures.
+Use -DispatchOnly for only the optional x64 generated-command proof; this mode
+does not rerun or import any prior ARM64 correctness results.
 #>
 [CmdletBinding()]
 param(
-    [string]$PlanPath = (Join-Path $PSScriptRoot 'plan.json')
+    [string]$PlanPath = (Join-Path $PSScriptRoot 'plan.json'),
+    [switch]$DispatchOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +46,8 @@ New-Item -ItemType Directory -Path $root, $evidence | Out-Null
 . (Join-Path $repo 'ci\advisor-study\Harness.ps1')
 $summary = [ordered]@{
     status = 'running'
+    scope = $(if ($DispatchOnly) { 'dispatch-only' } else { 'full' })
+    arm64_checks = $(if ($DispatchOnly) { 'not-run' } else { 'pending' })
     baseline_commit = $plan.baseline_commit
     candidate_commit = $plan.candidate_commit
     product_repository = $plan.product_repository
@@ -61,7 +66,17 @@ $summary = [ordered]@{
         'Not a full OpenCV test suite, dependency/platform matrix or performance result.',
         'Only the candidate PCH-on workload is compiled here; baseline and PCH-off builds belong to the separate paired workload.',
         'x64 Ninja dispatch is generated-command proof only, never an emulated or cross-architecture workload build/execution.'
+        'x64 compiler/SIMD probes compile/archive static libraries; x64 linking, CRT completeness and runtime behavior are not verified.'
         'Ninja is configure-only on x64; ARM64 Ninja workload builds and unsupported-compiler gates are not exercised.'
+    )
+}
+if ($DispatchOnly) {
+    $summary.workload = 'Dispatch-only: one optional x64 Ninja configure and generated-command inspection; no OpenCV workload build or execution.'
+    $summary.bounds = '0 ARM64 configures/builds/tests/installs/consumer checks; at most 1 x64 configure with real static-library compiler/SIMD probes.'
+    $summary.gaps = @(
+        'ARM64 correctness checks are not rerun or imported here. This result is not a full regression-cohort pass.'
+        'x64 compiler/SIMD probes compile/archive only; x64 linking, CRT completeness and runtime behavior are not verified.'
+        'No full test suite, performance comparison, ARM64 Ninja workload build or unsupported-compiler/platform matrix.'
     )
 }
 function Save-Summary {
@@ -251,6 +266,7 @@ try {
         @{name = 'skip-builtin'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_SKIP_CMAKE_BUILTIN_PCH=ON'); pch = $false; world = $true; master = 'ON'},
         @{name = 'world-off'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DBUILD_opencv_world=OFF'); pch = $false; world = $false; master = 'ON'}
     )
+    if (-not $DispatchOnly) {
     foreach ($case in $cases) {
         $build = Join-Path $root $case.name
         Invoke-Checked "$($case.name)-configure" $cmake (@('-S', $source, '-B', $build, '-A', 'ARM64') + $common + $case.flags)
@@ -375,6 +391,8 @@ try {
         Assert-Cache $build 'ENABLE_PRECOMPILED_HEADERS' 'ON'
         Assert-Projects $build $toggle.pch $true 'ARM64' $toggle.name
     }
+    $summary.arm64_checks = 'passed'
+    }
     $crossCompiler = Join-Path (Split-Path (Split-Path $selected.compiler_path)) 'x64\cl.exe'
     $vcvars = Join-Path $selected.visual_studio_instance 'VC\Auxiliary\Build\vcvarsall.bat'
     $ninjaCommand = Get-Command ninja.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -389,6 +407,7 @@ try {
         $crossArguments = @('-S', $source, '-B', $crossBuild, '-G', 'Ninja',
             "-DCMAKE_MAKE_PROGRAM=$ninja", "-DCMAKE_C_COMPILER=$crossCompiler", "-DCMAKE_CXX_COMPILER=$crossCompiler",
             '-DCMAKE_SYSTEM_NAME=Windows', '-DCMAKE_SYSTEM_PROCESSOR=AMD64',
+            '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY',
             '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') + $defines +
             @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DBUILD_TESTS=OFF',
                 '-DCPU_BASELINE=SSE2', '-DCPU_DISPATCH=AVX2', '-DCPU_DISPATCH_REQUIRE=AVX2')
@@ -408,6 +427,7 @@ try {
         }
         Assert-Compiler $crossBuild 'x64' 'x64-dispatch'
         Assert-Cache $crossBuild 'CMAKE_GENERATOR' 'Ninja'
+        Assert-Cache $crossBuild 'CMAKE_TRY_COMPILE_TARGET_TYPE' 'STATIC_LIBRARY'
         Assert-Cache $crossBuild 'ENABLE_PRECOMPILED_HEADERS' 'ON'
         $compilationDatabase = Join-Path $crossBuild 'compile_commands.json'
         $entries = @(Get-Content $compilationDatabase -Raw | ConvertFrom-Json)
@@ -437,7 +457,8 @@ try {
             ConvertTo-Json -Depth 6 | Set-Content (Join-Path $evidence 'x64-dispatch-command-proof.json')
         Add-Check 'x64-dispatch' @{generator = 'Ninja'; dispatched_sources = $dispatchEntries.Count
             baseline_pch_users = $baselineEntries.Count; pch_creators = $creationEntries.Count
-            c_sources_without_pch = $cEntries.Count; workload_built = $false}
+            c_sources_without_pch = $cEntries.Count; workload_built = $false
+            try_compile_target_type = 'STATIC_LIBRARY'; linking_verified = $false; runtime_verified = $false}
     } else {
         $missing = @(
             if (-not (Test-Path -LiteralPath $crossCompiler -PathType Leaf)) { 'Hostarm64\x64 v143 compiler' }

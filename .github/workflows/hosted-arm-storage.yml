@@ -4,7 +4,7 @@ on:
     inputs:
       scope:
         type: choice
-        options: [all, paired, regression]
+        options: [all, paired, regression, dispatch]
         default: all
         description: Bounded proof cohort to execute
 permissions:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   paired:
-    if: inputs.scope != 'regression'
+    if: inputs.scope != 'regression' && inputs.scope != 'dispatch'
     name: Current 5.x same-VM ABBA
     runs-on: windows-11-arm
     timeout-minutes: 120
@@ -42,7 +42,12 @@ jobs:
           persist-credentials: false
       - name: Integrated configuration and native regression checks
         shell: pwsh
-        run: .\ci\world-pch-delivery\Regression.ps1
+        run: |
+          if ('${{ inputs.scope }}' -eq 'dispatch') {
+            .\ci\world-pch-delivery\Regression.ps1 -DispatchOnly
+          } else {
+            .\ci\world-pch-delivery\Regression.ps1
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

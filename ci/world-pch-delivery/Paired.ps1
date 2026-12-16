@@ -1,4 +1,4 @@
-# Four clean builds on one genuine hosted VM. No study hook or RM flags.
+# Four clean builds on one genuine hosted VM. CI policy control versus combined profile.
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $PSNativeCommandUseErrorActionPreference=$false
@@ -24,6 +24,8 @@ $state=[ordered]@{
     cpu=@(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors)
     process_cpu_count=[Environment]::ProcessorCount
     definitions=$definitions;observations=@();process_checks=@()
+    baseline_policy='Original CI policy: --parallel 8 and default /MP; no shared budget or CLserver properties. Eight projects on a four-CPU hosted runner is deliberately the actual CI policy, not a serial baseline.'
+    candidate_policy='Same workload + five-STL-and-public-core native world PCH + --parallel N, MultiProcCL, MultiProcMaxCount=N, EnforceProcessCountAcrossBuilds and EnableClServerMode. No RM/cgthreads.'
     cache_policy='Only pinned source, download cache and OS/file caches persist. Four initially absent build/temp/install roots; no restored objects/PCH/compiler cache. Source pinned per slot. Time includes PCH creation, excludes configure/install/native checks.'
 }
 function Save {$state | ConvertTo-Json -Depth 40 | Set-Content (Join-Path $evidence 'paired.json')}
@@ -65,7 +67,7 @@ try{
         $null=Checked git @('-C',$source,'checkout','--detach',$sha) 'checkout' $dest 600
         if((& git -C $source rev-parse HEAD).Trim() -ne $sha){throw 'Source pin mismatch'}
         $cfg=@('-S',$source,'-B',$out,'-G','Visual Studio 18 2026','-A','ARM64','-T',$tool.cmake_toolset,"-DCMAKE_GENERATOR_INSTANCE=$($tool.visual_studio_instance)")+$definitions
-        if($case -eq 'candidate'){$cfg+='-DENABLE_WORLD_PRECOMPILED_HEADERS=ON'}
+        if($case -eq 'candidate'){$cfg+=@('-DENABLE_PRECOMPILED_HEADERS=ON','-DENABLE_WORLD_PRECOMPILED_HEADERS=ON','-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON')}
         $row=[ordered]@{slot=$slot;case=$case;source_commit=$sha;accepted=$false;output_previously_absent=$true}
         $row.configure=Checked cmake $cfg 'configure' $dest 900
         Copy-Item (Join-Path $out 'CMakeCache.txt') $dest
@@ -75,8 +77,12 @@ try{
         $scratch='(?i)\\(?:CompilerId[^\\]*|CMakeScratch|TryCompile[^\\]*)\\'
         $pre=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.gch') -and $_.FullName -notmatch $scratch})
         if($pre.Count){throw 'Preexisting project object/PCH'}
-        $native=@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true')
-        $row.build=Checked cmake (@('--build',$out,'--config','Release','--parallel',"$n",'--')+$native+@("/bl:$(Join-Path $dest 'build.binlog')")) 'build' $dest
+        $jobs=if($case -eq 'baseline'){8}else{$n}
+        $env:CMAKE_BUILD_PARALLEL_LEVEL="$jobs"
+        $native=if($case -eq 'baseline'){@()}else{@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true')}
+        $row.project_parallelism=$jobs
+        $row.native_build_properties=@($native)
+        $row.build=Checked cmake (@('--build',$out,'--config','Release','--parallel',"$jobs",'--')+$native+@("/bl:$(Join-Path $dest 'build.binlog')")) 'build' $dest
         if(Select-String -Path (Join-Path $dest 'build.stdout.txt'),(Join-Path $dest 'build.stderr.txt') -Pattern 'D9002|C465[123]|ignoring unknown option' -Quiet){throw 'Ignored option or invalid PCH warning'}
         $files=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.gch','.exe','.dll','.lib','.a') -and $_.FullName -notmatch $scratch})
         $files | Select-Object @{n='path';e={$_.FullName.Substring($out.Length+1)}},Length | Export-Csv (Join-Path $dest 'output-inventory.csv') -NoTypeInformation
@@ -104,6 +110,22 @@ try{
         $text=(@($tlogs | Where-Object FullName -Match 'opencv_world' | ForEach-Object {Get-Content $_.FullName -Raw})) -join "`n"
         if($case -eq 'candidate' -and ($text -notmatch '(?i)/Yc' -or $text -notmatch '(?i)/Yu')){throw 'Missing evaluated PCH create/use commands'}
         if($case -eq 'baseline' -and $text -match '(?i)/Y[cu]'){throw 'Baseline unexpectedly used PCH'}
+        if($case -eq 'baseline' -and $text -notmatch '(?i)(?:^|\s)/MP(?:\s|$)'){throw 'CI baseline default /MP not evidenced'}
+        if($case -eq 'candidate'){
+            $headers=@(Get-ChildItem (Join-Path $out 'modules\world') -Recurse -Filter cmake_pch.hxx)
+            if(-not $headers.Count){throw 'Missing generated PCH wrapper'}
+            foreach($header in $headers){
+                $wrapper=Get-Content $header.FullName -Raw
+                if(([regex]::Matches($wrapper,'stl_pch\.hpp')).Count -ne 1 -or
+                   ([regex]::Matches($wrapper,'opencv2[/\\]core\.hpp')).Count -ne 1 -or
+                   $wrapper -match 'precomp\.hpp'){throw 'Expected exactly one STL wrapper and one public core include'}
+            }
+            $stl=Get-Content (Join-Path $source 'modules\world\src\stl_pch.hpp') -Raw
+            $includes=@([regex]::Matches($stl,'(?m)^#include <([^>]+)>') | ForEach-Object {$_.Groups[1].Value})
+            if(($includes -join ',') -cne 'algorithm,cmath,memory,string,vector'){throw 'Five-header prerequisite differs'}
+            Copy-Item $headers[0].FullName (Join-Path $dest 'cmake_pch.hxx')
+            $row.exact_stl_and_core_headers=$true
+        }
         $row.install=Checked cmake (@('--build',$out,'--config','Release','--target','INSTALL','--parallel',"$n",'--')+$native+@("/bl:$(Join-Path $dest 'install.binlog')")) 'install' $dest 900
         $versions=@(Get-ChildItem (Join-Path $out 'install') -Recurse -Filter opencv_version.exe)
         if($versions.Count -ne 1){throw 'Exactly one installed version executable required'}

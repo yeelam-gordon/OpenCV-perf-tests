@@ -161,7 +161,7 @@ function Get-EffectivePch([xml]$Project, [System.Xml.XmlElement]$Item, [string]$
     }
     $value
 }
-function Assert-Projects([string]$Build, [bool]$Enabled, [bool]$World, [string]$Arch, [string]$Label) {
+function Assert-Projects([string]$Build, [bool]$Enabled, [bool]$World, [string]$Arch, [string]$Label, [bool]$IncludeCore = $true) {
     $projects = @(Get-ChildItem (Join-Path $Build 'modules') -Recurse -Filter '*.vcxproj' -File)
     Copy-Item (Join-Path $Build 'CMakeCache.txt') (Join-Path $evidence "$Label-CMakeCache.txt")
     $worlds = @($projects | Where-Object Name -EQ 'opencv_world.vcxproj')
@@ -184,8 +184,10 @@ function Assert-Projects([string]$Build, [bool]$Enabled, [bool]$World, [string]$
         if (-not $headers.Count) { throw 'No generated C++ PCH header.' }
         foreach ($header in $headers) {
             $headerText = Get-Content $header.FullName -Raw
-            if ($headerText -notmatch 'opencv2[/\\]core\.hpp' -or $headerText -match 'precomp\.hpp') {
-                throw 'World PCH is not the common core.hpp header.'
+            if (([regex]::Matches($headerText, 'stl_pch\.hpp')).Count -ne 1 -or
+                ([regex]::Matches($headerText, 'opencv2[/\\]core\.hpp')).Count -ne [int]$IncludeCore -or
+                $headerText -match 'precomp\.hpp') {
+                throw 'World PCH must include the STL wrapper once and public core exactly when requested.'
             }
         }
         $items = @($project.SelectNodes("//*[local-name()='ItemGroup']/*[local-name()='ClCompile'][@Include]"))
@@ -280,11 +282,13 @@ try {
         "-DCMAKE_GENERATOR_INSTANCE=$($selected.visual_studio_instance)") + $defines
     $cases = @(
         @{name = 'default-off'; flags = @(); pch = $false; world = $true; master = 'ON'},
-        @{name = 'enabled'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON'); pch = $true; world = $true; master = 'ON'},
-        @{name = 'master-off'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DENABLE_PRECOMPILED_HEADERS=OFF'); pch = $false; world = $true; master = 'OFF'},
-        @{name = 'cmake-disable'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON'); pch = $false; world = $true; master = 'ON'},
-        @{name = 'skip-builtin'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_SKIP_CMAKE_BUILTIN_PCH=ON'); pch = $false; world = $true; master = 'ON'},
-        @{name = 'world-off'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DBUILD_opencv_world=OFF'); pch = $false; world = $false; master = 'ON'}
+        @{name = 'enabled'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON'); pch = $true; world = $true; master = 'ON'},
+        @{name = 'master-off'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON', '-DENABLE_PRECOMPILED_HEADERS=OFF'); pch = $false; world = $true; master = 'OFF'},
+        @{name = 'cmake-disable'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON', '-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON'); pch = $false; world = $true; master = 'ON'},
+        @{name = 'skip-builtin'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON', '-DOPENCV_SKIP_CMAKE_BUILTIN_PCH=ON'); pch = $false; world = $true; master = 'ON'},
+        @{name = 'world-off'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON', '-DBUILD_opencv_world=OFF'); pch = $false; world = $false; master = 'ON'},
+        @{name = 'stl-only'; flags = @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON'); pch = $true; world = $true; master = 'ON'},
+        @{name = 'core-without-world-master'; flags = @('-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON'); pch = $false; world = $true; master = 'ON'}
     )
     if (-not $DispatchOnly) {
     foreach ($case in $cases) {
@@ -293,14 +297,15 @@ try {
         Assert-Compiler $build 'arm64' $case.name
         Assert-Cache $build 'ENABLE_PRECOMPILED_HEADERS' $case.master
         if ($case.name -eq 'default-off') { Assert-Cache $build 'ENABLE_WORLD_PRECOMPILED_HEADERS' 'OFF' }
-        Assert-Projects $build $case.pch $case.world 'ARM64' $case.name
+        Assert-Projects $build $case.pch $case.world 'ARM64' $case.name ($case.name -ne 'stl-only')
         if ($SummaryOnly -and $case.world) { Assert-PchSummary "$($case.name)-configure" $case.pch }
     }
     $build = Join-Path $root 'enabled'
     if (-not $SummaryOnly) {
     Invoke-Checked 'expanded-build' $cmake @('--build', $build, '--config', 'Release', '--parallel', '4',
         '--target', 'opencv_world', 'opencv_test_core', 'opencv_test_imgproc', 'opencv_test_imgcodecs',
-        '--verbose', '--', '/v:normal', '/p:CL_MPCount=4') 3000
+        '--verbose', '--', '/v:normal', '/p:MultiProcCL=true', '/p:MultiProcMaxCount=4',
+        '/p:EnforceProcessCountAcrossBuilds=true', '/p:EnableClServerMode=true') 3000
     $commands = @(Get-Content (Join-Path $evidence 'expanded-build.stdout.txt') |
         Where-Object { $_ -match '(?i)(?:^|[\\/"\s])cl\.exe"?\s' })
     if (-not @($commands | Where-Object { $_ -match '(?i)\s/Yc' }).Count -or
@@ -434,7 +439,7 @@ try {
             '-DCMAKE_SYSTEM_NAME=Windows', '-DCMAKE_SYSTEM_PROCESSOR=AMD64',
             '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY',
             '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') + $defines +
-            @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DBUILD_TESTS=OFF',
+            @('-DENABLE_WORLD_PRECOMPILED_HEADERS=ON', '-DOPENCV_WORLD_PCH_INCLUDE_CORE=ON', '-DBUILD_TESTS=OFF',
                 '-DCPU_BASELINE=SSE2', '-DCPU_DISPATCH=AVX2', '-DCPU_DISPATCH_REQUIRE=AVX2')
         $env:WORLD_PCH_REGRESSION_VCVARS = $vcvars
         $env:WORLD_PCH_REGRESSION_CMAKE_COMMAND =

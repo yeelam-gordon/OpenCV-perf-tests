@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: world-pch-delivery-${{ github.ref }}
+  group: world-pch-delivery-${{ github.ref }}-${{ inputs.scope }}
   cancel-in-progress: false
 jobs:
   paired:

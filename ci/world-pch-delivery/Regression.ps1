@@ -11,7 +11,7 @@ All external processes use the existing kill-on-close owned-command harness.
 Evidence is written beneath delivery-evidence\regression, including failures.
 Use -DispatchOnly for only the optional x64 generated-command proof; this mode
 does not rerun or import any prior ARM64 correctness results.
-Use -SummaryOnly for the diagnostic-only follow-up: six ARM64 configurations
+Use -SummaryOnly for a diagnostic-only follow-up: eight ARM64 configurations
 and two reconfigurations, without workload builds, tests, install or x64 work.
 #>
 [CmdletBinding()]
@@ -64,7 +64,7 @@ $summary = [ordered]@{
     image_os = $env:ImageOS
     image_version = $env:ImageVersion
     workload = 'Correctness only: core,imgproc,imgcodecs world + ts and its highgui/videoio dependencies, BUILD_TESTS=ON, Release, shared, native ARM64'
-    bounds = '8 ARM64 configure invocations (including two reconfigures), at most 1 x64 configure, 1 expanded build, 3 native test processes, 1 install, 1 consumer configure/build/run'
+    bounds = '10 ARM64 configure invocations (including two reconfigures), at most 1 x64 configure, 1 expanded build, 3 native test processes, 1 install, 1 consumer configure/build/run'
     checks = @()
     gaps = @(
         'Not a full OpenCV test suite, dependency/platform matrix or performance result.',
@@ -87,7 +87,7 @@ if ($SummaryOnly) {
     $summary.scope = 'configure-summary-only'
     $summary.arm64_checks = 'configure-only-pending'
     $summary.workload = 'Configure-summary follow-up only; no OpenCV workload compilation, accuracy tests, install or consumer execution.'
-    $summary.bounds = '8 ARM64 configures (six fresh plus ON/OFF/ON reconfigure); no x64 configure, workload build, tests or install.'
+    $summary.bounds = '10 ARM64 configures (eight fresh plus ON/OFF/ON reconfigure); no x64 configure, workload build, tests or install.'
     $summary.gaps = @('This result validates the diagnostic-only follow-up, not a new performance measurement or rerun of120 tests.')
 }
 function Save-Summary {

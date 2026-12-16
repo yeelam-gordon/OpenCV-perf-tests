@@ -195,7 +195,7 @@ function Assert-Projects([string]$Build, [bool]$Enabled, [bool]$World, [string]$
     foreach ($file in @($projects | Where-Object BaseName -Match '^opencv_(?:ts|test_.*)$')) {
         Assert-NoPch (Get-Project $file.FullName) $file.Name
     }
-    Add-Check $Label @{pch = $Enabled; c_sources = $(if ($Enabled) { $cItems.Count } else { 0 }); dispatch_projects = @($dispatch.Name)}
+    Add-Check $Label @{pch = $Enabled; c_sources = $(if ($Enabled) { $cItems.Count } else { 0 }); dispatch_projects = @($dispatch | ForEach-Object Name)}
 }
 
 Save-Summary
@@ -361,7 +361,8 @@ try {
         "-DCMAKE_GENERATOR_INSTANCE=$($selected.visual_studio_instance)", "-DOpenCV_DIR=$($packages[0].DirectoryName)")
     Assert-Compiler $consumerBuild 'arm64' 'consumer'
     Invoke-Checked 'consumer-build' $cmake @('--build', $consumerBuild, '--config', 'Release', '--parallel', '4') 300
-    $dlls = @(Get-ChildItem $install -Recurse -Filter 'opencv_world*.dll' -File)
+    $dlls = @(Get-ChildItem $install -Recurse -Filter '*opencv_world*.dll' -File |
+        Where-Object Name -Match '^(?:lib)?opencv_world\d+\.dll$')
     if ($dlls.Count -ne 1) { throw 'Expected exactly one installed Release world DLL.' }
     Copy-Item $dlls[0].FullName (Join-Path $consumerBuild 'Release')
     # Do not let the installed-consumer check resolve a DLL from the build tree.

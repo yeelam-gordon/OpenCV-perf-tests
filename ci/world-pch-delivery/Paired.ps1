@@ -78,7 +78,7 @@ try{
         $native=@('/p:MultiProcCL=true',"/p:MultiProcMaxCount=$n",'/p:EnforceProcessCountAcrossBuilds=true','/p:EnableClServerMode=true')
         $row.build=Checked cmake (@('--build',$out,'--config','Release','--parallel',"$n",'--')+$native+@("/bl:$(Join-Path $dest 'build.binlog')")) 'build' $dest
         if(Select-String -Path (Join-Path $dest 'build.stdout.txt'),(Join-Path $dest 'build.stderr.txt') -Pattern 'D9002|C465[123]|ignoring unknown option' -Quiet){throw 'Ignored option or invalid PCH warning'}
-        $files=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.exe','.dll','.lib') -and $_.FullName -notmatch $scratch})
+        $files=@(Get-ChildItem $out -Recurse -File | Where-Object {$_.Extension -in @('.obj','.pch','.exe','.dll','.lib','.a') -and $_.FullName -notmatch $scratch})
         $files | Select-Object @{n='path';e={$_.FullName.Substring($out.Length+1)}},Length | Export-Csv (Join-Path $dest 'output-inventory.csv') -NoTypeInformation
         $pch=@($files | Where-Object Extension -EQ '.pch')
         $pchObjects=@($files | Where-Object {$_.Extension -eq '.obj' -and $_.Name -match '^cmake_pch(?:\.cxx)?\.obj$'})
@@ -105,21 +105,28 @@ try{
         if($versions.Count -ne 1){throw 'Exactly one installed version executable required'}
         $env:PATH="$($versions[0].DirectoryName);$env:PATH"
         $row.version=Checked $versions[0].FullName @('--verbose') 'version' $dest 120
-        $libs=@(Get-ChildItem (Join-Path $out 'lib\Release') -Filter 'opencv_world*.lib')
+        # Current 5.x may inherit GNU-style library names from ASM detection
+        # despite native MSVC C/C++. Discover the actual import library rather
+        # than changing the workload's toolchain/feature definitions.
+        $libs=@(Get-ChildItem (Join-Path $out 'lib\Release') -File |
+            Where-Object Name -Match '^(?:lib)?opencv_world[0-9]+\.(?:lib|dll\.a)$')
         if($libs.Count -ne 1){throw 'Expected one world import library'}
         $batch=Join-Path $work 'consumer.cmd'
         $cpp=Join-Path $repo 'ci\msvc-study\VerifyOpenCvBuild.cpp'
         $verify=Join-Path $work 'verify.exe'
-        $worldDll=@(Get-ChildItem (Join-Path $out 'bin\Release') -Filter 'opencv_world*.dll')
+        $worldDll=@(Get-ChildItem (Join-Path $out 'bin\Release') -File |
+            Where-Object Name -Match '^(?:lib)?opencv_world[0-9]+\.dll$')
         if($worldDll.Count -ne 1){throw 'Expected one world DLL'}
-        @('@echo off',"call `"$vcvars`" arm64 -vcvars_ver=$($tool.toolset_directory) >nul && cl /nologo /EHsc /MD /O2 /I`"$out\install\include`" `"$cpp`" /Fo`"$work\verify.obj`" /Fe`"$verify`" /link `"$($libs[0].FullName)`"",'exit /b %errorlevel%') | Set-Content $batch
+        @('@echo off',"call `"$vcvars`" arm64 -vcvars_ver=$($tool.toolset_directory) >nul && cl /nologo /std:c++17 /EHsc /MD /O2 /I`"$out\install\include`" `"$cpp`" /Fo`"$work\verify.obj`" /Fe`"$verify`" /link `"$($libs[0].FullName)`"",'exit /b %errorlevel%') | Set-Content $batch
         $row.consumer_build=Checked $env:ComSpec @('/d','/c',$batch) 'consumer-build' $dest 300
         $row.native_checks=Checked $verify @() 'native-checks' $dest 120
         if((Get-Content (Join-Path $dest 'native-checks.stdout.txt') -Raw) -notmatch 'PASSED 5 native checks; OpenCV 5\.'){throw 'Native checks did not pass'}
         $exportsBatch=Join-Path $work 'exports.cmd'
         @('@echo off',"call `"$vcvars`" arm64 -vcvars_ver=$($tool.toolset_directory) >nul && dumpbin /nologo /exports `"$($worldDll[0].FullName)`"",'exit /b %errorlevel%') | Set-Content $exportsBatch
         $null=Checked $env:ComSpec @('/d','/c',$exportsBatch) 'exports' $dest 120
-        $exports=@(Get-Content (Join-Path $dest 'exports.stdout.txt') | Where-Object {$_ -match '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(.+)$'} | ForEach-Object {$Matches[1]} | Sort-Object)
+        $exports=@(foreach($line in Get-Content (Join-Path $dest 'exports.stdout.txt')){
+            if($line -match '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+(.+)$'){$Matches[1]}
+        }) | Sort-Object
         if(-not $exports.Count){throw 'Missing exported symbols'}
         if($i -eq 0){$baselineExports=$exports}
         if(@(Compare-Object $baselineExports $exports).Count){throw 'World DLL exported symbol names changed'}

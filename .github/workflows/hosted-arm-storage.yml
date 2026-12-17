@@ -1,4 +1,4 @@
-name: Integrated world PCH delivery
+name: Fresh TEN public-core world PCH proof
 on:
   workflow_dispatch:
     inputs:
@@ -10,30 +10,30 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: world-pch-delivery-${{ github.ref }}-${{ inputs.scope }}
+  group: ten-core-world-pch-${{ github.ref }}-${{ inputs.scope }}
   cancel-in-progress: false
 jobs:
   paired:
     if: inputs.scope == 'all' || inputs.scope == 'paired'
-    name: Current 5.x same-VM ABBA
+    name: Same-VM ABBA total and focused FIVE TEN pair
     runs-on: windows-11-arm
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Four fresh integrated world builds and installed native checks
+      - name: Six fresh sequential builds and installed native checks
         shell: pwsh
-        run: .\ci\world-pch-delivery\Paired.ps1
+        run: .\ci\ten-core-world-pch-20261217\Paired.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: delivery-paired
-          path: delivery-evidence
+          name: ten-core-paired
+          path: ten-core-evidence
           if-no-files-found: error
   regression:
     if: inputs.scope != 'paired'
-    name: Opt-outs, mixed languages, dispatch and accuracy
+    name: Exact-head TEN core opt-outs and native accuracy
     runs-on: windows-11-arm
     timeout-minutes: 90
     steps:
@@ -44,15 +44,15 @@ jobs:
         shell: pwsh
         run: |
           if ('${{ inputs.scope }}' -eq 'dispatch') {
-            .\ci\world-pch-delivery\Regression.ps1 -DispatchOnly
+            .\ci\ten-core-world-pch-20261217\Regression.ps1 -DispatchOnly
           } elseif ('${{ inputs.scope }}' -eq 'summary') {
-            .\ci\world-pch-delivery\Regression.ps1 -SummaryOnly
+            .\ci\ten-core-world-pch-20261217\Regression.ps1 -SummaryOnly
           } else {
-            .\ci\world-pch-delivery\Regression.ps1
+            .\ci\ten-core-world-pch-20261217\Regression.ps1
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: delivery-regressions
-          path: delivery-evidence
+          name: ten-core-regression
+          path: ten-core-evidence
           if-no-files-found: error

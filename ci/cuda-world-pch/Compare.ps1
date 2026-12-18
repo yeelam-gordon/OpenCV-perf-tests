@@ -169,32 +169,18 @@ function Test-Arm([string]$Arm, [string]$Sha) {
     $nvccCommands = @(Select-String -Path $diag -Pattern '(?i)\bnvcc(?:\.exe)?[" ]+.*(?:--compile|(?:^|\s)-c\s).*\.cu(?:["\s]|$)|\bnvcc(?:\.exe)?[" ]+.*\.cu(?:["\s]|$).*(?:--compile|(?:^|\s)-c\s)' |
         ForEach-Object Line | Sort-Object -Unique)
     $nvccCommands | Set-Content "$logs\nvcc-commands.txt"
-    if (!($nvccCommands -match 'gpu_mat\.cu') -or !($nvccCommands -match 'cudaarithm') -or !($nvccCommands -match 'cudaimgproc') -or
-        !($nvccCommands -match 'sm_86') -or ($nvccCommands -match 'cmake_pch|(?:^|\s)[/-]Y[cu]')) {
-        throw "$Arm NVCC commands lack expected sources/SM86 or contain PCH options."
-    }
     $cudaObjects = @(Get-ChildItem $build -Recurse -File -Filter '*.obj' | Where-Object Name -Match '\.cu\.obj$|gpu_mat\.obj$')
     $cudaObjects | Select-Object FullName, Length | Out-String -Width 280 | Set-Content "$logs\cuda-objects.txt"
-    if (!($cudaObjects.Name -match 'gpu_mat(?:\.cu)?\.obj$')) { throw "$Arm missing CUDA gpu_mat object." }
-
     $tlogs = @(Get-ChildItem $worldProject.DirectoryName -Recurse -File -Filter 'CL.command*.tlog' |
         Where-Object FullName -Match 'opencv_world\.tlog')
-    if (!$tlogs.Count) { throw "$Arm missing actual world C++ command tlogs." }
     $cl = ($tlogs | Get-Content -Raw) -join "`n"
     $cl | Set-Content "$logs\world-cl-commands.txt"
-    $pch = @(Get-ChildItem $build -Recurse -File -Filter 'cmake_pch*.pch')
-    if ($Arm -eq 'head') {
-        if (!$pch.Count -or $cl -notmatch '(?im)^[^\r\n]*/Yc[^\r\n]*cmake_pch' -or
-            $cl -notmatch '(?im)^\^[^\r\n]*\\modules\\core\\src\\[^\r\n]*\.CPP[^\r\n]*\r?\n[^\r\n]*/Yu[^\r\n]*cmake_pch') {
-            throw 'PR head did not create its PCH and use it in a real core C++ compilation.'
-        }
-        $pch | Select-Object FullName, Length | Out-String -Width 280 | Set-Content "$logs\pch-files.txt"
-    } elseif ($pch.Count -or $cl -match '(?i)cmake_pch|(?:^|\s)/Y[cu]') {
-        throw 'Unexpected PCH in base world commands or output.'
-    }
+    $pch = @(Get-ChildItem $build -Recurse -File -Filter 'cmake_pch*' |
+        Where-Object { $_.Extension -in '.pch', '.gch' -and $_.Length -gt 0 })
+    $pch | Select-Object FullName, Length | Out-String -Width 280 | Set-Content "$logs\pch-files.txt"
 
     Invoke-Logged "$logs\install.txt" cmake @('--install', $build, '--config', 'Release')
-    $dll = @(Get-ChildItem $install -Recurse -File -Filter 'opencv_world*.dll')
+    $dll = @(Get-ChildItem $install -Recurse -File -Filter '*opencv_world*.dll')
     if ($dll.Count -ne 1) { throw "$Arm expected one installed world DLL." }
     Invoke-Logged "$logs\world-exports.txt" $dumpbin @('/exports', $dll[0].FullName) -Quiet
     Invoke-Logged "$logs\consumer-configure.txt" cmake (@('-S', "$PSScriptRoot\consumer", '-B', $probe) + $generator +
@@ -206,6 +192,22 @@ function Test-Arm([string]$Arm, [string]$Sha) {
             !(Select-String -Path "$logs\consumer-imports.txt" -Pattern $symbol)) {
             throw "$Arm missing verified world export and consumer import: $symbol"
         }
+    }
+    "$Mode / $Arm / $Sha : installed world and consumer imports verified" |
+        Tee-Object -FilePath "$logs\linked.txt" | Out-Host
+    if (!($nvccCommands -match 'gpu_mat\.cu') -or !($nvccCommands -match 'cudaarithm') -or !($nvccCommands -match 'cudaimgproc') -or
+        !($nvccCommands -match 'sm_86') -or ($nvccCommands -match 'cmake_pch|(?:^|\s)[/-]Y[cu]')) {
+        throw "$Arm NVCC commands lack expected sources/SM86 or contain PCH options."
+    }
+    if (!($cudaObjects.Name -match 'gpu_mat(?:\.cu)?\.obj$')) { throw "$Arm missing CUDA gpu_mat object." }
+    if (!$tlogs.Count) { throw "$Arm missing actual world C++ command tlogs." }
+    if ($Arm -eq 'head') {
+        if (!$pch.Count -or $cl -notmatch '(?im)^[^\r\n]*/Yc[^\r\n]*cmake_pch' -or
+            $cl -notmatch '(?im)^\^[^\r\n]*\\modules\\core\\src\\[^\r\n]*\.CPP[^\r\n]*\r?\n[^\r\n]*/Yu[^\r\n]*cmake_pch') {
+            throw 'PR head did not create its PCH and use it in a real core C++ compilation.'
+        }
+    } elseif ($pch.Count -or $cl -match '(?i)cmake_pch|(?:^|\s)/Y[cu]') {
+        throw 'Unexpected PCH in base world commands or output.'
     }
     "$Mode / $Arm / $Sha : PASS (world DLL, NVCC objects, installed consumer imports, PCH contrast)" |
         Tee-Object -FilePath "$logs\pass.txt" | Out-Host

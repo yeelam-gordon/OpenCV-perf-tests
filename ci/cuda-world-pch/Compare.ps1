@@ -1,4 +1,7 @@
-param([Parameter(Mandatory)][ValidateSet('legacy', 'first-class')][string]$Mode)
+param(
+    [Parameter(Mandatory)][ValidateSet('legacy', 'first-class')][string]$Mode,
+    [ValidateSet('both', 'base', 'head')][string]$ArmSelection = 'both'
+)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -17,6 +20,7 @@ $commandLog = Join-Path $evidence 'commands.txt'
 $toolLog = Join-Path $evidence 'toolchain.txt'
 @(
     "mode=$Mode"
+    "arm=$ArmSelection"
     "base=$base"
     "head=$head"
     "contrib=$contrib"
@@ -133,6 +137,8 @@ $settings = @(
     '-DBUILD_opencv_world=ON', '-DBUILD_SHARED_LIBS=ON', '-DWITH_CUDA=ON'
     "-DENABLE_CUDA_FIRST_CLASS_LANGUAGE=$firstClass", '-DCUDA_ARCH_BIN=8.6', '-DCUDA_ARCH_PTX='
     '-DCMAKE_CUDA_ARCHITECTURES=86-real', "-DCUDA_TOOLKIT_ROOT_DIR:PATH=$cuda", "-DCUDAToolkit_ROOT:PATH=$cuda"
+    # Do not let optional generic ASM detection load CMake's MinGW platform on the hosted MSVC image.
+    '-DCMAKE_ASM_COMPILER:FILEPATH=NOTFOUND'
     '-DCUDA_VERBOSE_BUILD=ON', '-DOPENCV_ACCEL_AOT=ON'
     '-DWITH_CUBLAS=OFF', '-DWITH_CUFFT=OFF', '-DWITH_CUDNN=OFF', '-DWITH_CUDNNJIT=OFF'
     '-DWITH_NVCUVID=OFF', '-DWITH_NVCUVENC=OFF', '-DWITH_IPP=OFF', '-DWITH_ITT=OFF', '-DWITH_OPENCL=OFF'
@@ -166,7 +172,7 @@ function Test-Arm([string]$Arm, [string]$Sha) {
 
     Invoke-Logged "$logs\build.txt" cmake @('--build', $build, '--config', 'Release', '--target', 'opencv_world', '--parallel', '2', '--', '/v:diag') -Quiet
     $diag = Join-Path $logs 'build.txt'
-    $nvccCommands = @(Select-String -Path $diag -Pattern '(?i)\bnvcc(?:\.exe)?[" ]+.*(?:--compile|(?:^|\s)-c\s).*\.cu(?:["\s]|$)|\bnvcc(?:\.exe)?[" ]+.*\.cu(?:["\s]|$).*(?:--compile|(?:^|\s)-c\s)' |
+    $nvccCommands = @(Select-String -Path $diag -Pattern '(?i)\bnvcc(?:\.exe)?[" ]+(?=.*(?:--compile|\s-c)(?:\s|$))(?=.*\.cu(?:["\s]|$))' |
         ForEach-Object Line | Sort-Object -Unique)
     $nvccCommands | Set-Content "$logs\nvcc-commands.txt"
     $cudaObjects = @(Get-ChildItem $build -Recurse -File -Filter '*.obj' | Where-Object Name -Match '\.cu\.obj$|gpu_mat\.obj$')
@@ -195,7 +201,8 @@ function Test-Arm([string]$Arm, [string]$Sha) {
     }
     "$Mode / $Arm / $Sha : installed world and consumer imports verified" |
         Tee-Object -FilePath "$logs\linked.txt" | Out-Host
-    if (!($nvccCommands -match 'gpu_mat\.cu') -or !($nvccCommands -match 'cudaarithm') -or !($nvccCommands -match 'cudaimgproc') -or
+    if (!($nvccCommands -match 'gpu_mat\.cu') -or !($nvccCommands -match 'cudaarithm[\\/]src[\\/]cuda[\\/][^"]*?\.cu(?:["\s]|$)') -or
+        !($nvccCommands -match 'cudaimgproc[\\/]src[\\/]cuda[\\/][^"]*?\.cu(?:["\s]|$)') -or
         !($nvccCommands -match 'sm_86') -or ($nvccCommands -match 'cmake_pch|(?:^|\s)[/-]Y[cu]')) {
         throw "$Arm NVCC commands lack expected sources/SM86 or contain PCH options."
     }
@@ -214,7 +221,8 @@ function Test-Arm([string]$Arm, [string]$Sha) {
 }
 
 $failures = @()
-foreach ($arm in @('base', 'head')) {
+$arms = if ($ArmSelection -eq 'both') { @('base', 'head') } else { @($ArmSelection) }
+foreach ($arm in $arms) {
     try {
         $sha = if ($arm -eq 'base') { $base } else { $head }
         Test-Arm $arm $sha

@@ -84,13 +84,13 @@ jobs:
 
   cuda-world-pch:
     if: inputs.lanes == 'cuda-world-pch'
-    name: Windows x64 CUDA world / ${{ matrix.mode }}
+    name: Windows x64 CUDA world / ${{ matrix.mode }} / ${{ matrix.arm }}
     runs-on: windows-2022
     timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON(inputs.cuda_path == 'both' && '["legacy","first-class"]' || format('["{0}"]', inputs.cuda_path)) }}
+        include: ${{ fromJSON(inputs.cuda_path == 'legacy' && '[{"mode":"legacy","arm":"base"},{"mode":"legacy","arm":"head"}]' || inputs.cuda_path == 'first-class' && '[{"mode":"first-class","arm":"both"}]' || '[{"mode":"legacy","arm":"both"},{"mode":"first-class","arm":"both"}]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -100,12 +100,13 @@ jobs:
         env:
           HOSTING: ${{ runner.environment }}
           CUDA_MODE: ${{ matrix.mode }}
-        run: .\ci\cuda-world-pch\Compare.ps1 -Mode $env:CUDA_MODE
+          CUDA_ARM: ${{ matrix.arm }}
+        run: .\ci\cuda-world-pch\Compare.ps1 -Mode $env:CUDA_MODE -ArmSelection $env:CUDA_ARM
       - name: Retain commands, logs, project files and link evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: cuda-world-pch-${{ matrix.mode }}
+          name: cuda-world-pch-${{ matrix.mode }}-${{ matrix.arm }}
           path: .cuda-world/evidence
           include-hidden-files: true
           if-no-files-found: error

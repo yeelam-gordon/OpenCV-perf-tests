@@ -175,7 +175,7 @@ function Test-Arm([string]$Arm, [string]$Sha) {
     $nvccCommands = @(Select-String -Path $diag -Pattern '(?i)\bnvcc(?:\.exe)?[" ]+(?=.*(?:--compile|\s-c)(?:\s|$))(?=.*\.cu(?:["\s]|$))' |
         ForEach-Object Line | Sort-Object -Unique)
     $nvccCommands | Set-Content "$logs\nvcc-commands.txt"
-    $cudaObjects = @(Get-ChildItem $build -Recurse -File -Filter '*.obj' | Where-Object Name -Match '\.cu\.obj$|gpu_mat\.obj$')
+    $cudaObjects = @(Get-ChildItem $build -Recurse -File -Filter '*.obj' | Where-Object Name -Match '\.cu\.obj$|^gpu_mat\.obj$')
     $cudaObjects | Select-Object FullName, Length | Out-String -Width 280 | Set-Content "$logs\cuda-objects.txt"
     $tlogs = @(Get-ChildItem $worldProject.DirectoryName -Recurse -File -Filter 'CL.command*.tlog' |
         Where-Object FullName -Match 'opencv_world\.tlog')
@@ -206,7 +206,7 @@ function Test-Arm([string]$Arm, [string]$Sha) {
         !($nvccCommands -match 'sm_86') -or ($nvccCommands -match 'cmake_pch|(?:^|\s)[/-]Y[cu]')) {
         throw "$Arm NVCC commands lack expected sources/SM86 or contain PCH options."
     }
-    if (!($cudaObjects.Name -match 'gpu_mat(?:\.cu)?\.obj$')) { throw "$Arm missing CUDA gpu_mat object." }
+    if (!($cudaObjects.Name -match '^(?:cuda_compile_\d+_generated_)?gpu_mat(?:\.cu)?\.obj$')) { throw "$Arm missing CUDA gpu_mat object." }
     if (!$tlogs.Count) { throw "$Arm missing actual world C++ command tlogs." }
     if ($Arm -eq 'head') {
         if (!$pch.Count -or $cl -notmatch '(?im)^[^\r\n]*/Yc[^\r\n]*cmake_pch' -or

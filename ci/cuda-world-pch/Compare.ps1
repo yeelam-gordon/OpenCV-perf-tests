@@ -128,11 +128,11 @@ $firstClass = if ($Mode -eq 'first-class') { 'ON' } else { 'OFF' }
 $generator = @('-G', 'Visual Studio 17 2022', '-A', 'x64', '-T', "$toolset,cuda=$cuda")
 if ($Mode -eq 'legacy') { $generator[-1] = $toolset }
 $settings = @(
-    "-DOPENCV_EXTRA_MODULES_PATH=$sourceContrib\modules"
+    "-DOPENCV_EXTRA_MODULES_PATH:PATH=$sourceContrib\modules"
     '-DBUILD_LIST=core,imgproc,cudev,cudaarithm,cudaimgproc,world'
     '-DBUILD_opencv_world=ON', '-DBUILD_SHARED_LIBS=ON', '-DWITH_CUDA=ON'
     "-DENABLE_CUDA_FIRST_CLASS_LANGUAGE=$firstClass", '-DCUDA_ARCH_BIN=8.6', '-DCUDA_ARCH_PTX='
-    '-DCMAKE_CUDA_ARCHITECTURES=86-real', "-DCUDA_TOOLKIT_ROOT_DIR=$cuda", "-DCUDAToolkit_ROOT=$cuda"
+    '-DCMAKE_CUDA_ARCHITECTURES=86-real', "-DCUDA_TOOLKIT_ROOT_DIR:PATH=$cuda", "-DCUDAToolkit_ROOT:PATH=$cuda"
     '-DCUDA_VERBOSE_BUILD=ON', '-DOPENCV_ACCEL_AOT=ON'
     '-DWITH_CUBLAS=OFF', '-DWITH_CUFFT=OFF', '-DWITH_CUDNN=OFF', '-DWITH_CUDNNJIT=OFF'
     '-DWITH_NVCUVID=OFF', '-DWITH_NVCUVENC=OFF', '-DWITH_IPP=OFF', '-DWITH_ITT=OFF', '-DWITH_OPENCL=OFF'
@@ -148,7 +148,7 @@ function Test-Arm([string]$Arm, [string]$Sha) {
     $logs = Join-Path $evidence "$Arm-proof"
     New-Item $logs -ItemType Directory | Out-Null
     Get-Source 'yeelam-gordon/opencv' $Sha $source
-    Invoke-Logged "$logs\configure.txt" cmake (@('-S', $source, '-B', $build) + $generator + $settings + "-DCMAKE_INSTALL_PREFIX=$install")
+    Invoke-Logged "$logs\configure.txt" cmake (@('-S', $source, '-B', $build) + $generator + $settings + "-DCMAKE_INSTALL_PREFIX:PATH=$install")
     Copy-Item "$build\CMakeCache.txt", "$build\cvconfig.h", "$build\opencv2\opencv_modules.hpp" $logs
     $config = Get-Content "$logs\cvconfig.h" -Raw
     $cache = Get-Content "$logs\CMakeCache.txt" -Raw
@@ -198,7 +198,7 @@ function Test-Arm([string]$Arm, [string]$Sha) {
     if ($dll.Count -ne 1) { throw "$Arm expected one installed world DLL." }
     Invoke-Logged "$logs\world-exports.txt" $dumpbin @('/exports', $dll[0].FullName) -Quiet
     Invoke-Logged "$logs\consumer-configure.txt" cmake (@('-S', "$PSScriptRoot\consumer", '-B', $probe) + $generator +
-        @("-DWORLD_INSTALL=$install", "-DCUDA_TOOLKIT_ROOT_DIR=$cuda", "-DCUDAToolkit_ROOT=$cuda"))
+        @("-DWORLD_INSTALL:PATH=$install", "-DCUDA_TOOLKIT_ROOT_DIR:PATH=$cuda", "-DCUDAToolkit_ROOT:PATH=$cuda"))
     Invoke-Logged "$logs\consumer-build.txt" cmake @('--build', $probe, '--config', 'Release', '--', '/v:diag') -Quiet
     Invoke-Logged "$logs\consumer-imports.txt" $dumpbin @('/imports', "$probe\Release\cuda_world_consumer.exe") -Quiet
     foreach ($symbol in @('\?defaultAllocator@GpuMat@cuda@cv@@', '\?cvtColor@cuda@cv@@')) {

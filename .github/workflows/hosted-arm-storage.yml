@@ -8,12 +8,17 @@ on:
         type: choice
         options: [all, windows, macos, cuda-world-pch]
         default: all
+      cuda_path:
+        description: CUDA detection path (used only by the CUDA world lane)
+        type: choice
+        options: [both, legacy, first-class]
+        default: both
 
 permissions:
   contents: read
 
 concurrency:
-  group: hosted-arm-storage-${{ inputs.lanes }}
+  group: hosted-arm-storage-${{ inputs.lanes }}${{ inputs.lanes == 'cuda-world-pch' && format('-{0}', inputs.cuda_path) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -85,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [legacy, first-class]
+        mode: ${{ fromJSON(inputs.cuda_path == 'both' && '["legacy","first-class"]' || format('["{0}"]', inputs.cuda_path)) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

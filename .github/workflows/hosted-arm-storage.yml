@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.cuda_path == 'legacy' && '[{"mode":"legacy","arm":"base"},{"mode":"legacy","arm":"head"}]' || inputs.cuda_path == 'first-class' && '[{"mode":"first-class","arm":"both"}]' || '[{"mode":"legacy","arm":"both"},{"mode":"first-class","arm":"both"}]') }}
+        include: ${{ fromJSON(inputs.cuda_path == 'legacy' && '[{"mode":"legacy","arm":"base"},{"mode":"legacy","arm":"head"}]' || inputs.cuda_path == 'first-class' && '[{"mode":"first-class","arm":"base"},{"mode":"first-class","arm":"head"}]' || '[{"mode":"legacy","arm":"base"},{"mode":"legacy","arm":"head"},{"mode":"first-class","arm":"base"},{"mode":"first-class","arm":"head"}]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

@@ -9,8 +9,8 @@ if ($env:HOSTING -ne 'github-hosted' -or $env:RUNNER_ARCH -ne 'X64' -or $env:OS 
     throw 'Only GitHub-hosted Windows x64 runners are permitted.'
 }
 
-$base = '96f1c178ca931d3b6880dbd9345d979c3aedc772'
-$head = '57038b7f0dcce97da2b8199ae33e16ad49e4ac58'
+$base = '7c255ac05dcf30a2ede420326bf67a0710614802'
+$head = '1ff4ef0e3a9e427fd425282ec13dffd410ce4c3b'
 $contrib = '0a2b6ca6e8a1f8a40a6a6af0387635bb8e03c4e5'
 $root = Join-Path (Get-Location) '.cuda-world'
 $evidence = Join-Path $root 'evidence'
@@ -153,7 +153,8 @@ function Test-Arm([string]$Arm, [string]$Sha) {
     $probe = Join-Path $root "$Arm-probe"
     $logs = Join-Path $evidence "$Arm-proof"
     New-Item $logs -ItemType Directory | Out-Null
-    Get-Source 'yeelam-gordon/opencv' $Sha $source
+    $repo = if ($Arm -eq 'base') { 'opencv/opencv' } else { 'yeelam-gordon/opencv' }
+    Get-Source $repo $Sha $source
     Invoke-Logged "$logs\configure.txt" cmake (@('-S', $source, '-B', $build) + $generator + $settings + "-DCMAKE_INSTALL_PREFIX:PATH=$install")
     Copy-Item "$build\CMakeCache.txt", "$build\cvconfig.h", "$build\opencv2\opencv_modules.hpp" $logs
     $config = Get-Content "$logs\cvconfig.h" -Raw

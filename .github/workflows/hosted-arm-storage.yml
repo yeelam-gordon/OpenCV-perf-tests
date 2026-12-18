@@ -6,7 +6,7 @@ on:
       lanes:
         description: Run all lanes or only the platform needing new evidence
         type: choice
-        options: [all, windows, macos]
+        options: [all, windows, macos, cuda-world-pch]
         default: all
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   windows:
-    if: inputs.lanes != 'macos'
+    if: inputs.lanes == 'all' || inputs.lanes == 'windows'
     name: Windows Arm / ${{ matrix.storage }}
     runs-on: windows-11-arm
     timeout-minutes: 90
@@ -53,7 +53,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    if: inputs.lanes != 'windows'
+    if: inputs.lanes == 'all' || inputs.lanes == 'macos'
     name: macOS Arm / ${{ matrix.profile }}
     runs-on: macos-15
     timeout-minutes: 90
@@ -75,4 +75,32 @@ jobs:
         with:
           name: macos-${{ matrix.profile }}
           path: evidence
+          if-no-files-found: error
+
+  cuda-world-pch:
+    if: inputs.lanes == 'cuda-world-pch'
+    name: Windows x64 CUDA world / ${{ matrix.mode }}
+    runs-on: windows-2022
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [legacy, first-class]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Compare exact base and PR head and link installed consumers
+        shell: pwsh
+        env:
+          HOSTING: ${{ runner.environment }}
+          CUDA_MODE: ${{ matrix.mode }}
+        run: .\ci\cuda-world-pch\Compare.ps1 -Mode $env:CUDA_MODE
+      - name: Retain commands, logs, project files and link evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cuda-world-pch-${{ matrix.mode }}
+          path: .cuda-world/evidence
+          include-hidden-files: true
           if-no-files-found: error

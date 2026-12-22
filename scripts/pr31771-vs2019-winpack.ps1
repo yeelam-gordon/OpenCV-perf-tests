@@ -77,7 +77,7 @@ $options = @(
     "-DCMAKE_INSTALL_PREFIX=$install", '-DBUILD_SHARED_LIBS=ON', '-DBUILD_PERF_TESTS=OFF',
     '-DBUILD_TESTS=OFF', '-DBUILD_EXAMPLES=OFF', '-DINSTALL_PDB=ON',
     '-DINSTALL_PDB_COMPONENT_EXCLUDE_FROM_ALL=OFF', '-DCPU_BASELINE=SSE3',
-    "-DOPENCV_INSTALL_DATA_DIR_RELATIVE=$src", '-DWITH_LAPACK=OFF',
+    "-DOPENCV_INSTALL_DATA_DIR_RELATIVE=$($src.Replace('\', '/'))", '-DWITH_LAPACK=OFF',
     '-DVIDEOIO_PLUGIN_LIST=all', '-DINSTALL_CREATE_DISTRIB=ON', '-DBUILD_DOCS=OFF',
     '-DOPENCV_GENERATE_SETUPVARS=ON', '-DWITH_OPENCL=ON',
     '-DBUILD_opencv_python3=OFF', '-DBUILD_opencv_python2=OFF', '-DWITH_TBB=OFF',
@@ -143,21 +143,24 @@ if (-not $creates.Count -or -not $uses.Count -or -not $dispatch.Count -or
 ($creates + $uses + $dispatch) | Set-Content "$evidence/compiler-commands.log"
 ($creates + $uses + $dispatch) | Write-Host
 
-$dll = @(Get-ChildItem $install -Recurse -Filter 'opencv_world*.dll')
-if ($dll.Count -ne 1 -or $dll[0].FullName -notmatch '[\\/]x64[\\/]vc16[\\/]bin[\\/]') {
-    throw 'Shared Release opencv_world DLL missing from x64/vc16 package'
-}
-$consumerSource = Join-Path $workspace 'consumer'
-$consumerBuild = Join-Path $workspace 'consumer-build'
-New-Item $consumerSource -ItemType Directory | Out-Null
-@'
+$consumerError = $null
+$originalPath = $env:PATH
+try {
+    $dll = @(Get-ChildItem "$install/x64/vc16/bin" -File -Filter '*opencv_world*.dll' |
+        Where-Object Name -Match '^(?:lib)?opencv_world\d+\.dll$')
+    if ($dll.Count -ne 1) { throw 'Shared Release opencv_world DLL missing from x64/vc16 package' }
+    Write-Host "Installed shared Release world: $($dll[0].FullName)"
+    $consumerSource = Join-Path $workspace 'consumer'
+    $consumerBuild = Join-Path $workspace 'consumer-build'
+    New-Item $consumerSource -ItemType Directory | Out-Null
+    @'
 cmake_minimum_required(VERSION 3.16)
 project(installed_world_consumer LANGUAGES CXX)
 find_package(OpenCV CONFIG REQUIRED COMPONENTS core)
 add_executable(world_info main.cpp)
 target_link_libraries(world_info PRIVATE ${OpenCV_LIBS})
 '@ | Set-Content "$consumerSource/CMakeLists.txt"
-@'
+    @'
 #include <iostream>
 #include <opencv2/core.hpp>
 int main() {
@@ -166,13 +169,19 @@ int main() {
     return cv::sum(sample)[0] == 4 ? 0 : 1;
 }
 '@ | Set-Content "$consumerSource/main.cpp"
-Invoke-Checked cmake (@('-S', $consumerSource, '-B', $consumerBuild, "-DOpenCV_DIR=$install") + $generator)
-Invoke-Checked cmake @('--build', $consumerBuild, '--config', 'Release')
-$env:PATH = "$($dll[0].Directory.FullName);$env:PATH"
-$info = @(Invoke-Checked "$consumerBuild/Release/world_info.exe" @())
-$info | Set-Content "$evidence/installed-consumer-build-information.log"
-if (-not ($info -match "${pchStatus}YES\s*$")) { throw 'Installed consumer did not report PCH ON' }
-Write-Host ($info -match "${pchStatus}YES\s*$")
+    Invoke-Checked cmake (@('-S', $consumerSource, '-B', $consumerBuild, "-DOpenCV_DIR=$install") + $generator)
+    Invoke-Checked cmake @('--build', $consumerBuild, '--config', 'Release')
+    $env:PATH = "$($dll[0].Directory.FullName);$env:PATH"
+    $info = @(Invoke-Checked "$consumerBuild/Release/world_info.exe" @())
+    $info | Set-Content "$evidence/installed-consumer-build-information.log"
+    if (-not ($info -match "${pchStatus}YES\s*$")) { throw 'Installed consumer did not report PCH ON' }
+    Write-Host "Installed consumer passed: $($info -match "${pchStatus}YES\s*$")"
+} catch {
+    $consumerError = $_
+    Write-Warning "Installed consumer verification failed: $_"
+} finally {
+    $env:PATH = $originalPath
+}
 
 # Additional fresh builds only after the priority package/consumer proof.
 # Same source directory avoids include path length differences. The download
@@ -221,3 +230,4 @@ foreach ($control in @('preference-off', 'cmake-disable')) {
     if (-not ($output -match "${pchStatus}NO\s*$")) { throw "PCH did not report OFF for $control" }
     Write-Host "${control}: $($output -match "${pchStatus}NO\s*$")"
 }
+if ($consumerError) { throw $consumerError }

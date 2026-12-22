@@ -9,6 +9,7 @@ function Invoke-Checked {
 }
 
 $base = '1ff4ef0e3a9e427fd425282ec13dffd410ce4c3b'
+$upstream = '7c255ac05dcf30a2ede420326bf67a0710614802'
 $candidateTree = '840ff743dec3cad1689d60fde591db17d42cdf70'
 $workspace = $env:GITHUB_WORKSPACE
 $evidence = Join-Path $workspace 'evidence'
@@ -91,11 +92,14 @@ $cache = Get-Content "$build/CMakeCache.txt"
 Copy-Item "$build/CMakeCache.txt" "$evidence/CMakeCache-on.txt"
 foreach ($pattern in @(
     '^CMAKE_GENERATOR:INTERNAL=Visual Studio 16 2019$', '^CMAKE_GENERATOR_PLATFORM:INTERNAL=x64$',
-    '^CMAKE_GENERATOR_INSTANCE:INTERNAL=C:.VS2019-BuildTools,version=16\.11\.38010\.14$',
+    '^CMAKE_GENERATOR_INSTANCE:[^=]+=C:[/\\]VS2019-BuildTools(?:,version=16\.11\.38010\.14)?$',
     '^BUILD_opencv_world:[^=]+=ON$', '^INSTALL_CREATE_DISTRIB:BOOL=ON$', '^BUILD_SHARED_LIBS:BOOL=ON$',
     '^ENABLE_PRECOMPILED_HEADERS:BOOL=ON$'
 )) {
-    if (-not ($cache -match $pattern)) { throw "Configure cache missing $pattern" }
+    if (-not ($cache -match $pattern)) {
+        $cache -match '^(?:CMAKE_GENERATOR|BUILD_opencv_world|INSTALL_CREATE_DISTRIB|BUILD_SHARED_LIBS|ENABLE_PRECOMPILED_HEADERS)' | Write-Host
+        throw "Configure cache missing $pattern"
+    }
 }
 $compilerInfo = Get-ChildItem "$build/CMakeFiles" -Filter CMakeCXXCompiler.cmake -Recurse | Select-Object -First 1
 $compiler = Get-Content $compilerInfo.FullName
@@ -106,11 +110,27 @@ if (-not ($compiler -match 'set\(CMAKE_CXX_COMPILER "C:[/\\]VS2019-BuildTools[/\
 Copy-Item $compilerInfo.FullName "$evidence/CMakeCXXCompiler.cmake"
 
 $jobs = [Environment]::ProcessorCount
-Invoke-Checked cmake @('--build', $build, '--config', 'Release', '--target',
-    'gen_opencv_python_source', '--', "/maxcpucount:$jobs", '/verbosity:minimal')
+$timings = Join-Path $evidence 'timing.csv'
+function Invoke-ReleaseInstall {
+    param([string] $Label, [string] $BuildDir, [string] $Log)
+    if (Get-ChildItem $BuildDir -Recurse -File -Include '*.obj','*.pch','opencv_world*.dll' |
+        Where-Object FullName -NotMatch '[\\/]CMakeFiles[\\/]' | Select-Object -First 1) {
+        throw "Preexisting compile output before arm $Label"
+    }
+    Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--target',
+        'gen_opencv_python_source', '--', "/maxcpucount:$jobs", '/verbosity:minimal')
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    Invoke-Checked cmake @('--build', $BuildDir, '--config', 'Release', '--target', 'INSTALL',
+        '--', "/maxcpucount:$jobs", '/verbosity:minimal',
+        "/fileloggerparameters:LogFile=$Log;Verbosity=diagnostic;Encoding=UTF-8")
+    $timer.Stop()
+    $row = [pscustomobject]@{arm=$Label; releaseInstallSeconds=[Math]::Round($timer.Elapsed.TotalSeconds, 3)}
+    $row | Export-Csv -NoTypeInformation -Append $timings
+    Write-Host "$Label Release INSTALL seconds: $($row.releaseInstallSeconds)"
+}
+
 $buildLog = Join-Path $evidence 'msbuild-release-install.log'
-Invoke-Checked cmake @('--build', $build, '--config', 'Release', '--target', 'INSTALL',
-    '--', "/maxcpucount:$jobs", '/verbosity:minimal', "/fileloggerparameters:LogFile=$buildLog;Verbosity=diagnostic;Encoding=UTF-8")
+Invoke-ReleaseInstall 'revised-core-only' $build $buildLog
 
 $commands = @(Select-String -Path $buildLog -Pattern '[/\\]cl\.exe(?:\s|")' | ForEach-Object Line)
 $creates = @($commands -match '/Yc.*cmake_pch' -match 'cmake_pch\.cxx(?:\s|"|$)')
@@ -153,6 +173,41 @@ $info = @(Invoke-Checked "$consumerBuild/Release/world_info.exe" @())
 $info | Set-Content "$evidence/installed-consumer-build-information.log"
 if (-not ($info -match "${pchStatus}YES\s*$")) { throw 'Installed consumer did not report PCH ON' }
 Write-Host ($info -match "${pchStatus}YES\s*$")
+
+# Additional fresh builds only after the priority package/consumer proof.
+# Same source directory avoids include path length differences. The download
+# cache and OS cache may be warm; no object or PCH files are shared.
+foreach ($arm in @(
+    @{Name='upstream-no-world-pch'; Commit=$upstream; Pch=$false},
+    @{Name='current-stl-and-core'; Commit=$base; Pch=$true}
+)) {
+    Invoke-Checked git @('-C', $src, 'fetch', '--depth=1', 'https://github.com/opencv/opencv.git', $arm.Commit)
+    Invoke-Checked git @('-C', $src, 'checkout', '--detach', '--force', $arm.Commit)
+    if ((Invoke-Checked git @('-C', $src, 'rev-parse', 'HEAD')) -ne $arm.Commit) { throw 'Timing arm revision mismatch' }
+    $armDir = Join-Path $workspace "build-$($arm.Name)"
+    $armInstall = Join-Path $workspace "install-$($arm.Name)"
+    $armOptions = $options -notmatch '^-DCMAKE_INSTALL_PREFIX='
+    $armOptions += "-DCMAKE_INSTALL_PREFIX=$armInstall"
+    $armConfigure = @(Invoke-Checked cmake (@('-S', $src, '-B', $armDir) + $generator + $armOptions +
+        '-DENABLE_PRECOMPILED_HEADERS=ON'))
+    $armConfigure | Set-Content "$evidence/configure-$($arm.Name).log"
+    Copy-Item "$armDir/CMakeCache.txt" "$evidence/CMakeCache-$($arm.Name).txt"
+    $armLog = Join-Path $evidence "msbuild-$($arm.Name).log"
+    Invoke-ReleaseInstall $arm.Name $armDir $armLog
+    $armPchCommand = Select-String -Path $armLog -Pattern '[/\\]cl\.exe(?:\s|").*/Yc.*cmake_pch.*cmake_pch\.cxx' |
+        Where-Object Line -Match 'opencv_world' | Select-Object -First 1
+    if ($arm.Pch -ne [bool]$armPchCommand) { throw "Unexpected world PCH command for $($arm.Name)" }
+    if ($arm.Pch) {
+        $wrapper = Get-ChildItem "$armDir/modules/world" -Recurse -Filter 'cmake_pch.hxx' |
+            Select-String -Pattern 'stl_pch\.hpp' | Select-Object -First 1
+        if (-not $wrapper) { throw 'Current PR arm did not generate the STL-plus-core wrapper' }
+    }
+}
+
+# Restore the exact candidate before its configure-only controls.
+Invoke-Checked git @('-C', $src, 'checkout', '--detach', '--force', $base)
+Invoke-Checked git @('-C', $src, 'apply', '--index', $patch)
+if ((Invoke-Checked git @('-C', $src, 'write-tree')) -ne $candidateTree) { throw 'Candidate restore mismatch' }
 
 # Cheap opt-out controls after the primary Release proof, not a second timed build.
 foreach ($control in @('preference-off', 'cmake-disable')) {

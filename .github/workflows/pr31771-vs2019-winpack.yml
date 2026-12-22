@@ -1,0 +1,34 @@
+name: PR 31771 VS2019 WinPack Release proof
+
+on:
+  push:
+    branches: [experiment/pr31771-vs2019-winpack-20261222]
+    paths:
+      - .github/workflows/pr31771-vs2019-winpack.yml
+      - scripts/pr31771-vs2019-winpack.ps1
+      - patches/0001-world-align-MSVC-PCH-with-OpenCV-support-and-reporti.patch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr31771-vs2019-winpack
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Configure, build Release INSTALL, and run installed consumer
+        shell: pwsh
+        run: ./scripts/pr31771-vs2019-winpack.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pr31771-vs2019-winpack-c91b6ad820
+          path: evidence/
+          if-no-files-found: ignore

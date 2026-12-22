@@ -1,0 +1,85 @@
+From c91b6ad8202f5c08437adb20c558f06a1e70e4b9 Mon Sep 17 00:00:00 2001
+From: Copilot <223556219+Copilot@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 10:51:52 +0800
+Subject: [PATCH] world: align MSVC PCH with OpenCV support and reporting
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+---
+ CMakeLists.txt                |  8 +++++++-
+ modules/world/CMakeLists.txt  |  7 +++----
+ modules/world/src/stl_pch.hpp | 19 -------------------
+ 3 files changed, 10 insertions(+), 24 deletions(-)
+ delete mode 100644 modules/world/src/stl_pch.hpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 53ee469289..fdba7b28cf 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1323,7 +1323,13 @@ else()
+   status("    Linker flags (Debug):"   ${CMAKE_SHARED_LINKER_FLAGS} ${CMAKE_SHARED_LINKER_FLAGS_DEBUG})
+ endif()
+ status("    ccache:"                  OPENCV_COMPILER_IS_CCACHE THEN YES ELSE NO)
+-status("    Precompiled headers:"     PCHSupport_FOUND AND ENABLE_PRECOMPILED_HEADERS THEN YES ELSE NO)
++if(TARGET opencv_world)
++  get_target_property(world_pch_headers opencv_world PRECOMPILE_HEADERS)
++  get_target_property(world_pch_disabled opencv_world DISABLE_PRECOMPILE_HEADERS)
++  status("    Precompiled headers:"   world_pch_headers AND NOT world_pch_disabled THEN YES ELSE NO)
++else()
++  status("    Precompiled headers:"   PCHSupport_FOUND AND ENABLE_PRECOMPILED_HEADERS THEN YES ELSE NO)
++endif()
+ 
+ if(OPENCV_DISABLE_FILESYSTEM_SUPPORT)
+   status("    Filesystem support is disabled")
+diff --git a/modules/world/CMakeLists.txt b/modules/world/CMakeLists.txt
+index ca1dd949b5..b3131029f9 100644
+--- a/modules/world/CMakeLists.txt
++++ b/modules/world/CMakeLists.txt
+@@ -93,12 +93,12 @@ ocv_module_include_directories()
+ ocv_create_module(${link_deps})
+ 
+ if(saved_enable_pch
++    AND PCHSupport_FOUND
+     AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC"
+     AND NOT CMAKE_VERSION VERSION_LESS "3.16"
+     AND NOT OPENCV_SKIP_CMAKE_BUILTIN_PCH)
+-  # Exclude sources with individual compiler settings (and dispatched sources
+-  # that carry per-file definitions/flags on Ninja/Makefiles; Visual Studio
+-  # already isolates dispatched sources in separate OBJECT targets).
++  # Exclude sources with individual compiler settings. Visual Studio
++  # already isolates dispatched sources in separate OBJECT targets.
+   get_target_property(world_sources ${the_module} SOURCES)
+   foreach(src ${world_sources})
+     if(src MATCHES "^\\$<")
+@@ -114,7 +114,6 @@ if(saved_enable_pch
+   # Use the same native CMake PCH mechanism as OpenCVPCHSupport.cmake, but
+   # only for C++: world may also contain C, CUDA and other language sources.
+   target_precompile_headers(${the_module} PRIVATE
+-    "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/stl_pch.hpp>"
+     "$<$<COMPILE_LANGUAGE:CXX>:${OpenCV_SOURCE_DIR}/modules/core/include/opencv2/core.hpp>")
+ endif()
+ 
+diff --git a/modules/world/src/stl_pch.hpp b/modules/world/src/stl_pch.hpp
+deleted file mode 100644
+index 2a6cc6f42b..0000000000
+--- a/modules/world/src/stl_pch.hpp
++++ /dev/null
+@@ -1,19 +0,0 @@
+-// This file is part of OpenCV project.
+-// It is subject to the license terms in the LICENSE file found in the top-level directory
+-// of this distribution and at http://opencv.org/license.html.
+-
+-#ifndef OPENCV_WORLD_STL_PCH_HPP
+-#define OPENCV_WORLD_STL_PCH_HPP
+-
+-#include <algorithm>
+-#include <cmath>
+-#include <functional>
+-#include <limits>
+-#include <memory>
+-#include <mutex>
+-#include <ostream>
+-#include <string>
+-#include <utility>
+-#include <vector>
+-
+-#endif

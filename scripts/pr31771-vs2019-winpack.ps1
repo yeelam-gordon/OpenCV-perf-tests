@@ -29,7 +29,11 @@ $signature = Get-AuthenticodeSignature $exe
 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation(?:,|$)') {
     throw 'Microsoft Build Tools installer signature is not valid'
 }
-Get-FileHash $exe | Format-List
+$installerHash = Get-FileHash $exe
+$installerHash | Format-List
+if ($installerHash.Hash -ne '76949287eb79c05eae86ec44656f442dbddb52d85fdeaa67a414b24632022cf1') {
+    throw 'Pinned Build Tools installer SHA256 mismatch'
+}
 $installer = Start-Process $exe -ArgumentList @(
     '--quiet', '--wait', '--norestart', '--nocache', '--installPath', $vs,
     '--add', 'Microsoft.VisualStudio.Workload.VCTools',
@@ -52,6 +56,7 @@ Invoke-Checked cmake @('--version')
 
 $src = Join-Path $workspace 'opencv'
 Invoke-Checked git @('init', '--quiet', $src)
+Invoke-Checked git @('-C', $src, 'config', 'core.autocrlf', 'false')
 Invoke-Checked git @('-C', $src, 'fetch', '--depth=1', 'https://github.com/opencv/opencv.git', $base)
 Invoke-Checked git @('-C', $src, 'checkout', '--detach', 'FETCH_HEAD')
 if ((Invoke-Checked git @('-C', $src, 'rev-parse', 'HEAD')) -ne $base) { throw 'Source base mismatch' }

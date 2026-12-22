@@ -1,4 +1,5 @@
 * text=auto
 *.ps1 text eol=crlf
+patches/0001-world-align-MSVC-PCH-with-OpenCV-support-and-reporti.patch text eol=lf
 # Preserve generated log whitespace as benchmark evidence.
 results/** -whitespace

@@ -29,7 +29,7 @@ Invoke-Checked git @('-C', $src, 'checkout', '--detach', $head)
 $actualHead = Invoke-Checked git @('-C', $src, 'rev-parse', 'HEAD')
 if ($actualHead -ne $head) { throw "Unexpected source revision $actualHead" }
 Invoke-Checked git @('-C', $src, 'cat-file', '-e', "$base^{commit}")
-$parent = (Invoke-Checked git @('-C', $src, 'cat-file', '-p', 'HEAD') -match '^parent [0-9a-f]{40}$') -replace '^parent '
+$parent = ((Invoke-Checked git @('-C', $src, 'cat-file', '-p', 'HEAD')) -match '^parent [0-9a-f]{40}$') -replace '^parent '
 if (Invoke-Checked git @('-C', $src, 'status', '--porcelain')) {
     throw 'Source is not at the clean, exact PR revision'
 }
@@ -83,7 +83,7 @@ foreach ($arm in @('OFF', 'ON')) {
         Tee-Object -Append "$evidence\commands-$arm.log" | Write-Host
     & cmake @buildArgs 2>&1 | Tee-Object "$evidence\console-$arm.log" | Out-Host
     $result.build = $LASTEXITCODE
-    $result.worldDll = @(Get-ChildItem "$build\bin\Release" -Filter 'opencv_world*.dll' -File -ErrorAction SilentlyContinue |
+    $result.worldDll = @(Get-ChildItem "$build\bin\Release" -Filter '*opencv_world*.dll' -File -ErrorAction SilentlyContinue |
         ForEach-Object FullName)
     $result.msmfObject = @(Get-ChildItem "$build\modules\world" -Recurse -Filter 'cap_msmf.obj' -File |
         ForEach-Object FullName)
